@@ -23,7 +23,7 @@ async def recover_all(
 ) -> bool:
     """Settle every open entry that can be settled. False when one is left."""
     log = UnansweredLog(receipts)
-    entries = log.entries()  # an open exit holds up everything else
+    entries = sorted(log.entries(), key=lambda e: e.get("kind") != EXIT)  # an open exit holds up everything else
     if not entries:
         click.echo("nothing to recover: every send has an answer")
         return True
