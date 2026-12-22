@@ -12,14 +12,17 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
+import httpx
 from eth_abi import encode
 from eth_utils import function_signature_to_4byte_selector, to_checksum_address
 
 from almanak_keeperhub.client import ContractCall, GuardedOutcome, KeeperHubClient
+from almanak_keeperhub.errors import KeeperHubAPIError
 from almanak_keeperhub.receipts import ReceiptLog
+from almanak_keeperhub.unanswered import EXIT, UnansweredLog, may_have_arrived
 
 logger = logging.getLogger(__name__)
 
@@ -97,18 +100,28 @@ async def run_guarded_exit(
     """Ask KeeperHub to redeem ``shares`` only if the wallet still holds at least that many.
 
     One idempotency key per decision (``exit_.work_id``), so a retry of the same decision replays
-    rather than redeems twice; the guard covers everything else. Records the execution in the
-    receipts log like any other broadcast.
+    rather than redeems twice; the guard covers everything else, except a partial exit whose answer
+    was lost: the balance can still cover a second one. That is why an exit is saved before it is
+    sent, and a new one is refused while it has no answer (``UnansweredWork``). Records the
+    execution in the receipts log like any other broadcast.
     """
-    outcome = await client.check_and_execute(
-        check=exit_.check,
-        operator="gte",
-        value=str(exit_.shares),
-        action=exit_.action,
-        idempotency_key=None if simulate else exit_.idempotency_key(),
-        simulate=simulate,
-    )
     log = receipts or ReceiptLog()
+    unanswered = UnansweredLog(log)
+    key = exit_.idempotency_key()
+    open_before = False if simulate else unanswered.open(key, kind=EXIT, work=asdict(exit_))
+    try:
+        outcome = await client.check_and_execute(
+            check=exit_.check,
+            operator="gte",
+            value=str(exit_.shares),
+            action=exit_.action,
+            idempotency_key=None if simulate else key,
+            simulate=simulate,
+        )
+    except (KeeperHubAPIError, httpx.TransportError) as exc:
+        if not simulate and not open_before and not may_have_arrived(exc):
+            unanswered.close(key)
+        raise
     if simulate:
         log.record_simulation(
             chain_id=exit_.chain_id,
@@ -135,6 +148,7 @@ async def run_guarded_exit(
                 f"{outcome.condition.operator} {outcome.condition.target_value} is false; nothing broadcast"
             ),
         )
+        unanswered.close(key)
         return outcome
     assert outcome.execution_id
     log.record(
@@ -144,11 +158,12 @@ async def run_guarded_exit(
         function="redeem",
         tx_hash=outcome.transaction_hash,
         status=outcome.status,
-        idempotency_key=exit_.idempotency_key(),
+        idempotency_key=key,
         idempotent_replay=outcome.idempotent_replay,
         guarded=True,
         condition=outcome.condition.__dict__,
     )
+    unanswered.close(key)
     status = await client.wait_for_terminal(outcome.execution_id, timeout_seconds=settle_timeout)
     log.update(
         outcome.execution_id,

@@ -15,6 +15,8 @@ Rules that keep the orchestrator honest:
 * a transport error, a 5xx or a rate limit never rotates the idempotency key:
   the same request is sent again, and KeeperHub answers with a replay or
   ``idempotency_in_progress`` if the first attempt got through;
+* every write is on disk before it is sent (``unanswered.py``), and while one has no
+  definite answer, different work is refused instead of sent next to it;
 * KeeperHub's verified receipt outranks the chain receipt when they disagree
   (a Safe inner-call failure has a successful outer transaction).
 """
@@ -26,6 +28,7 @@ import logging
 import os
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import asdict, replace
 from typing import Any
 from urllib.parse import urlparse
 
@@ -38,18 +41,18 @@ from almanak.framework.execution.interfaces import (
     TransactionReceipt,
 )
 
-from almanak_keeperhub.client import ExecutionEnvelope, ExecutionStatus, KeeperHubClient
+from almanak_keeperhub.client import ContractCall, ExecutionEnvelope, ExecutionStatus, KeeperHubClient
 from almanak_keeperhub.errors import (
     KeeperHubAPIError,
     KeeperHubAuthError,
     KeeperHubIdempotencyConflict,
     KeeperHubIdempotencyInProgress,
     KeeperHubRateLimited,
-    KeeperHubUnavailable,
 )
 from almanak_keeperhub.notify import notifier_from_env
 from almanak_keeperhub.receipts import ReceiptLog
 from almanak_keeperhub.signer import KeeperHubSignedTransaction
+from almanak_keeperhub.unanswered import CALL, UnansweredLog, UnansweredWork, may_have_arrived
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +72,7 @@ class KeeperHubSubmitter(Submitter):
         confirmation_timeout: float = 180.0,
         max_in_progress_retries: int = 20,
         now: Callable[[], float] = time.monotonic,
+        receipts: ReceiptLog | None = None,
     ) -> None:
         if receipt_fetcher is None:
             if not rpc_url:
@@ -81,7 +85,8 @@ class KeeperHubSubmitter(Submitter):
         self._confirmation_timeout = confirmation_timeout
         self._max_retries = max_in_progress_retries
         self._executions: dict[str, ExecutionStatus | ExecutionEnvelope] = {}
-        self._receipts = ReceiptLog()
+        self._receipts = receipts or ReceiptLog()
+        self._unanswered = UnansweredLog(self._receipts)
         self._notify = notifier_from_env()
 
     # -- Submitter interface ----------------------------------------------------
@@ -92,7 +97,7 @@ class KeeperHubSubmitter(Submitter):
             if not isinstance(signed, KeeperHubSignedTransaction) or signed.call is None:
                 raise SubmissionError("KeeperHubSubmitter only accepts transactions prepared by KeeperHubSigner")
             try:
-                envelope = await self._broadcast(signed)
+                envelope = await self._broadcast(signed.call, signed.idempotency_key)
             except SubmissionError as exc:
                 if index == 0:
                     raise
@@ -113,18 +118,6 @@ class KeeperHubSubmitter(Submitter):
                 results.append(SubmissionResult(tx_hash="", submitted=False, error=reason))
                 return self._abandon_rest(results, txs, index + 1, reason)
             signed.tx_hash = envelope.transaction_hash  # the orchestrator indexes by this
-            self._executions[envelope.transaction_hash.lower()] = envelope
-            self._receipts.record(
-                envelope.execution_id,
-                chain_id=signed.call.chain_id,
-                to=signed.call.contract_address,
-                function=signed.call.function_name,
-                tx_hash=envelope.transaction_hash,
-                transaction_link=envelope.transaction_link,
-                status=envelope.status,
-                idempotency_key=signed.idempotency_key,
-                idempotent_replay=envelope.idempotent_replay,
-            )
             logger.info(
                 "KeeperHub execution %s broadcast tx %s (%s)%s",
                 envelope.execution_id,
@@ -200,6 +193,14 @@ class KeeperHubSubmitter(Submitter):
 
     # -- extras used by the gateway/CLI ---------------------------------------------
 
+    async def finish(self, call: ContractCall, key: str) -> ExecutionEnvelope:
+        """Send unanswered work again under its first key, and follow it to its outcome."""
+        envelope = await self._broadcast(call, key)
+        if envelope.transaction_hash is None or envelope.status in ("completed", "failed"):
+            return envelope
+        settled = await self._settle(envelope.transaction_hash, timeout=self._confirmation_timeout)
+        return replace(envelope, status=settled.status, error=settled.error)
+
     def execution_for(self, tx_hash: str) -> ExecutionStatus | ExecutionEnvelope:
         """The execution behind a hash: from memory, or from the receipts log after a restart.
 
@@ -250,37 +251,76 @@ class KeeperHubSubmitter(Submitter):
             )
         return results
 
-    async def _broadcast(self, signed: KeeperHubSignedTransaction) -> ExecutionEnvelope:
-        assert signed.call is not None
+    async def _broadcast(self, call: ContractCall, key: str) -> ExecutionEnvelope:
+        """Send one call and save KeeperHub's answer. The call is on disk from before the request until then."""
+        try:
+            open_before = self._unanswered.open(key, kind=CALL, work=asdict(call))
+        except UnansweredWork as exc:
+            raise SubmissionError(str(exc), recoverable=False) from exc
+        except (OSError, ValueError) as exc:
+            raise SubmissionError(
+                f"nothing was sent: could not save the work first ({exc})", recoverable=False
+            ) from exc
+        envelope = await self._resolve_hash(await self._send(call, key, open_before), key)
+        if envelope.transaction_hash is not None:
+            self._executions[envelope.transaction_hash.lower()] = envelope
+            self._receipts.record(
+                envelope.execution_id,
+                chain_id=call.chain_id,
+                to=call.contract_address,
+                function=call.function_name,
+                tx_hash=envelope.transaction_hash,
+                transaction_link=envelope.transaction_link,
+                status=envelope.status,
+                idempotency_key=key,
+                idempotent_replay=envelope.idempotent_replay,
+            )
+        elif envelope.raw.get("broadcastAttempted") is True:
+            # Failed without a hash after submission may have begun: KeeperHub does not call that "nothing sent".
+            self._unanswered.note_execution(key, envelope.execution_id)
+            return envelope
+        self._unanswered.close(key)
+        return envelope
+
+    async def _send(self, call: ContractCall, key: str, unsure: bool) -> ExecutionEnvelope:
+        """``unsure``: an attempt under this key may have reached KeeperHub, so a later refusal decides nothing."""
         attempts = 0
         while True:
             try:
-                envelope = await self._client.execute_contract_call(signed.call, idempotency_key=signed.idempotency_key)
-            except KeeperHubIdempotencyInProgress:
-                attempts = await self._retry_or_give_up(attempts, 2.0, "first attempt still in progress")
-            except KeeperHubRateLimited as exc:
-                attempts = await self._retry_or_give_up(attempts, float(exc.retry_after_seconds), str(exc))
-            except (KeeperHubUnavailable, httpx.TransportError) as exc:
-                # The request may or may not have reached KeeperHub. Re-sending under the SAME key is
-                # safe by construction: a landed attempt answers with a replay or in_progress.
-                attempts = await self._retry_or_give_up(attempts, 3.0 * (attempts + 1), str(exc))
-            except KeeperHubIdempotencyConflict as exc:
-                raise SubmissionError(
-                    f"idempotency key reused with a different body (original execution "
-                    f"{exc.original_execution_id}); refusing to broadcast",
-                    recoverable=False,
-                ) from exc
-            except KeeperHubAuthError as exc:
-                raise SubmissionError(f"KeeperHub credential cannot broadcast: {exc}", recoverable=False) from exc
-            except KeeperHubAPIError as exc:
-                if exc.status >= 500:
-                    attempts = await self._retry_or_give_up(attempts, 3.0 * (attempts + 1), str(exc))
-                    continue
-                raise SubmissionError(
-                    f"KeeperHub refused the broadcast (HTTP {exc.status}): {exc}", recoverable=False
-                ) from exc
-            else:
-                return await self._resolve_hash(envelope)
+                return await self._client.execute_contract_call(call, idempotency_key=key)
+            except (KeeperHubAPIError, httpx.TransportError) as exc:
+                unsure = unsure or may_have_arrived(exc)
+                try:
+                    attempts = await self._next_attempt(exc, attempts)
+                except SubmissionError:
+                    original = exc.original_execution_id if isinstance(exc, KeeperHubIdempotencyConflict) else None
+                    if original:
+                        self._unanswered.note_execution(key, original)
+                    elif not unsure:
+                        self._unanswered.close(key)
+                    raise
+
+    async def _next_attempt(self, exc: Exception, attempts: int) -> int:
+        """Wait before the next attempt under the same key, or raise when there should not be one."""
+        if isinstance(exc, KeeperHubIdempotencyInProgress):
+            return await self._retry_or_give_up(attempts, 2.0, "first attempt still in progress")
+        if isinstance(exc, KeeperHubRateLimited):
+            return await self._retry_or_give_up(attempts, float(exc.retry_after_seconds), str(exc))
+        if isinstance(exc, KeeperHubIdempotencyConflict):
+            raise SubmissionError(
+                f"idempotency key reused with a different body (original execution "
+                f"{exc.original_execution_id}); refusing to broadcast",
+                recoverable=False,
+            ) from exc
+        if isinstance(exc, KeeperHubAuthError):
+            raise SubmissionError(f"KeeperHub credential cannot broadcast: {exc}", recoverable=False) from exc
+        if isinstance(exc, KeeperHubAPIError) and exc.status < 500:
+            raise SubmissionError(
+                f"KeeperHub refused the broadcast (HTTP {exc.status}): {exc}", recoverable=False
+            ) from exc
+        # A 5xx or a transport error: the request may or may not have reached KeeperHub. Re-sending under the
+        # SAME key is safe by construction: a landed attempt answers with a replay or in_progress.
+        return await self._retry_or_give_up(attempts, 3.0 * (attempts + 1), str(exc))
 
     async def _retry_or_give_up(self, attempts: int, delay: float, reason: str) -> int:
         attempts += 1
@@ -294,10 +334,11 @@ class KeeperHubSubmitter(Submitter):
         await self._sleep(delay)
         return attempts
 
-    async def _resolve_hash(self, envelope: ExecutionEnvelope) -> ExecutionEnvelope:
+    async def _resolve_hash(self, envelope: ExecutionEnvelope, key: str) -> ExecutionEnvelope:
         """A non-terminal envelope without a hash is broadcast-in-flight, not a refusal: poll first."""
         if envelope.transaction_hash is not None or envelope.status == "failed":
             return envelope
+        self._unanswered.note_execution(key, envelope.execution_id)
         try:
             status = await self._client.wait_for_terminal(
                 envelope.execution_id, timeout_seconds=self._confirmation_timeout, sleep=self._sleep, now=self._now

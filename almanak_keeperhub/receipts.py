@@ -121,7 +121,10 @@ class ReceiptLog:
         with self._locked(shared=False):
             entries = apply(self._parse())
             tmp = self._path.with_name(self._path.name + ".tmp")
-            tmp.write_text(json.dumps(entries, indent=2) + "\n")
+            with open(tmp, "w") as handle:
+                handle.write(json.dumps(entries, indent=2) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())  # on disk before the caller goes on to send anything
             os.replace(tmp, self._path)  # atomic: readers see the old file or the new one, never a torn one
 
     def _parse(self) -> list[dict[str, Any]]:

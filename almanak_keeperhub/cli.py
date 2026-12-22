@@ -82,6 +82,8 @@ def run(
 
     os.environ.setdefault("ALMANAK_GATEWAY_WALLETS", json.dumps({chain: {"kind": KIND}}))
     os.environ.setdefault("ALMANAK_KEEPERHUB_RECEIPTS", str(Path(working_dir).resolve() / DEFAULT_FILENAME))
+    if not simulate_only and "--dry-run" not in almanak_args:
+        _refuse_while_unanswered()
     if simulate_only:
         os.environ["ALMANAK_KEEPERHUB_SIMULATE_ONLY"] = "1"
         # A simulate-only tick must leave no footprint: Almanak strategies move their own
@@ -140,6 +142,18 @@ async def _resolve_wallet(api_key: str) -> str:
         await client.aclose()
 
 
+def _refuse_while_unanswered() -> None:
+    """Stop before the strategy decides: it moves its own state when it does, and the send would be refused."""
+    from almanak_keeperhub.unanswered import UnansweredLog, UnansweredWork
+
+    try:
+        entries = UnansweredLog(ReceiptLog()).entries()
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if entries:
+        raise click.ClickException(str(UnansweredWork(entries[0])))
+
+
 def _exit_code(code: object) -> int:
     if code is None:
         return 0
@@ -189,6 +203,8 @@ def ax(chain_name: str, ax_args: tuple[str, ...]) -> None:
         raise click.ClickException("KEEPERHUB_API_KEY is not set (organization API key with mcp:write scope)")
     os.environ.setdefault("ALMANAK_GATEWAY_WALLETS", json.dumps({chain_name: {"kind": KIND}}))
     os.environ.setdefault("ALMANAK_KEEPERHUB_RECEIPTS", str(Path.cwd() / DEFAULT_FILENAME))
+    if "--dry-run" not in ax_args:
+        _refuse_while_unanswered()
     for var in ("ALMANAK_PRIVATE_KEY", "PRIVATE_KEY"):
         if os.environ.pop(var, None):
             click.echo(f"ignoring {var}: KeeperHub signs, no local key is used", err=True)
@@ -456,7 +472,7 @@ def guarded_exit(
     import time
 
     from almanak_keeperhub.guarded_exit import GuardedExit, current_shares, describe, run_guarded_exit
-    from almanak_keeperhub.receipts import ReceiptLog
+    from almanak_keeperhub.unanswered import UnansweredWork
 
     targets = _exit_targets(working_dir, chain_name, vault)
     api_key = os.environ.get("KEEPERHUB_API_KEY")
@@ -483,10 +499,10 @@ def guarded_exit(
                 shares=shares,
                 work_id=os.environ.get("ALMANAK_KEEPERHUB_EXIT_ID") or f"exit-{int(time.time())}",
             )
-            # ALMANAK_KEEPERHUB_RECEIPTS wins, as for every other write: a rehearsal points it away from the proof.
-            configured = os.environ.get("ALMANAK_KEEPERHUB_RECEIPTS")
-            receipts = ReceiptLog(Path(configured) if configured else Path(working_dir) / "keeperhub-receipts.json")
-            outcome = await run_guarded_exit(client, exit_, simulate=simulate, receipts=receipts)
+            try:
+                outcome = await run_guarded_exit(client, exit_, simulate=simulate, receipts=_receipt_log(working_dir))
+            except (UnansweredWork, ValueError) as exc:
+                raise click.ClickException(str(exc)) from exc
             for key, value in describe(outcome, exit_, started).items():
                 click.echo(f"{key:<18}: {value}")
             if outcome.executed and outcome.transaction_hash:
@@ -500,6 +516,52 @@ def guarded_exit(
             await client.aclose()
 
     sys.exit(asyncio.run(run()))
+
+
+def _receipt_log(working_dir: str) -> ReceiptLog:
+    """ALMANAK_KEEPERHUB_RECEIPTS wins, as for every other write: a rehearsal points it away from the proof."""
+    configured = os.environ.get("ALMANAK_KEEPERHUB_RECEIPTS")
+    return ReceiptLog(Path(configured) if configured else Path(working_dir) / DEFAULT_FILENAME)
+
+
+@main.command()
+@click.option("-d", "--working-dir", default=".", show_default=True, help="Strategy directory (receipts).")
+@click.option(
+    "--finish",
+    is_flag=True,
+    help="Ask KeeperHub again under the first key: it returns the first result, or does the work now if it never arrived.",
+)
+@click.option("--discard", is_flag=True, help="Forget it, after you checked KeeperHub's run history yourself.")
+@click.option("--yes", is_flag=True, help="Skip the confirmation.")
+def recover(working_dir: str, finish: bool, discard: bool, yes: bool) -> None:
+    """Settle work that was sent to KeeperHub and never got an answer.
+
+    A crash or a lost connection right after a send leaves it open, and nothing new is sent
+    until it is settled. Without an option this only looks, and settles what KeeperHub can
+    answer without sending anything.
+    """
+    from almanak_keeperhub.recovery import recover_all
+
+    if finish and discard:
+        raise click.UsageError("--finish and --discard exclude each other")
+    api_key = os.environ.get("KEEPERHUB_API_KEY", "")
+    if not api_key and not discard:
+        raise click.ClickException("KEEPERHUB_API_KEY is not set")
+
+    async def go() -> bool:
+        base_url = os.environ.get("KEEPERHUB_BASE_URL", DEFAULT_BASE_URL)
+        client = KeeperHubClient(api_key=api_key, base_url=base_url) if api_key else None
+        try:
+            return await recover_all(client, _receipt_log(working_dir), finish=finish, discard=discard, yes=yes)
+        finally:
+            if client is not None:
+                await client.aclose()
+
+    try:
+        settled = asyncio.run(go())
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    sys.exit(0 if settled else 1)
 
 
 @main.command("merge-receipts")
