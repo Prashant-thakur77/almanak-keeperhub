@@ -12,8 +12,8 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v3
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv python install 3.12
       - run: uv venv --python 3.12 && . .venv/bin/activate && uv pip install -e ".[dev]"
       - run: . .venv/bin/activate && ruff check almanak_keeperhub tests scripts && ruff format --check almanak_keeperhub tests scripts
@@ -28,8 +28,8 @@ jobs:
       matrix:
         almanak: ["", "almanak==2.28.0"] # the newest allowed release, and the oldest supported one
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install build && python -m build
@@ -39,8 +39,8 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: scripts/smoke_install.sh almanak-keeperhub
