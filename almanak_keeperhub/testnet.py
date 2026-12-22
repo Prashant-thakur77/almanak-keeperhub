@@ -11,6 +11,7 @@ and KeeperHub executes them on Base Sepolia with sponsored gas.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import os
 from typing import Any
 
@@ -93,6 +94,31 @@ def _enable_metamorpho_vaults() -> None:
 
     for protocol in ("metamorpho", "morpho_vault"):
         register_vault_adapter(protocol, build, supported_chains=sdk.SUPPORTED_CHAINS)
+    _accept_the_test_vault(sdk)
+
+
+def _accept_the_test_vault(sdk: Any) -> None:
+    """Treat a plain ERC-4626 vault on base_sepolia as MetaMorpho v1.
+
+    Almanak 2.29 fingerprints a vault before using it and refuses one that is neither Morpho
+    generation. contracts/TestVault.sol is neither, and its redeem is the standard ERC-4626 one
+    that v1 uses. Only base_sepolia is relaxed; every other chain keeps Almanak's refusal.
+    """
+    original = getattr(sdk.MetaMorphoSDK, "detect_vault_version", None)
+    if original is None or getattr(original, "_accepts_test_vault", False):  # 2.28 has no such check
+        return
+
+    @functools.wraps(original)
+    def detect_vault_version(self: Any, vault_address: str) -> str:
+        try:
+            return original(self, vault_address)
+        except sdk.UnsupportedVaultError:
+            if self._chain != "base_sepolia":
+                raise
+            return sdk.VAULT_VERSION_V1
+
+    detect_vault_version._accepts_test_vault = True  # type: ignore[attr-defined]
+    sdk.MetaMorphoSDK.detect_vault_version = detect_vault_version
 
 
 def _register_tokens() -> None:

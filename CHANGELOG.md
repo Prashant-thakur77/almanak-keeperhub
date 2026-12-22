@@ -13,6 +13,9 @@ Install:
 - `click` and `web3` are declared as dependencies. Both were imported but only arrived through Almanak.
 - `almanak-keeperhub mcp` without the `mcp` extra names the install command instead of printing a traceback.
 
+- The free Base Sepolia path works on Almanak 2.29, which refuses a vault that is not a Morpho one. The test vault
+  is accepted on Base Sepolia only; every other chain keeps Almanak's refusal.
+
 Guarded exits:
 
 - `exit` and `exit-guard show|deploy` use the vault in the strategy's `config.json`. They ignored it and could fall
