@@ -4,7 +4,8 @@ All notable changes to `almanak-keeperhub`. Versions follow semver.
 
 ## 1.1.1 — 2026-12-22
 
-Fixes a fresh install, which crashed, and two ways a guarded exit could act on the wrong position.
+Fixes a fresh install, which crashed, guarded exits that could act on the wrong vault, and a read-only MCP server that
+could send transactions.
 
 Install:
 
@@ -26,6 +27,11 @@ Guarded exits:
   bot and the MCP server pass `--yes` after their own confirmation, so an exit they start on a mainnet no longer
   stops at a prompt nobody can answer.
 - `exit-guard run` refuses a `--chain` or `--vault` that differs from the one the workflow was deployed for.
+
+MCP server:
+
+- A server started without `--write` no longer runs the failure demos that submit a transaction. Only `revert`, a
+  dry run, is open to it. The demos also run on the server's chain; they defaulted to Base mainnet.
 
 Also in this release:
 

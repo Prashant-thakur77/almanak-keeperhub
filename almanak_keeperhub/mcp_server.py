@@ -200,6 +200,12 @@ class StrategyTools:
         script = DEMOS.get(name)
         if script is None:
             return {"ok": False, "error": f"unknown demo {name!r}; one of {sorted(DEMOS)}"}
+        if name != "revert" and not self.allow_broadcast:
+            return {
+                "ok": False,
+                "error": f"the {name} demo submits a transaction; start the server with --write to run it. "
+                "Only the revert demo is a dry run",
+            }
         demos = self._docs().parent / "demos" / "failure_modes"
         output, code = await asyncio.to_thread(self._run_script, demos / f"{script}.py")
         return {"ok": code == 0, "exit_code": code, "summary": _summarise(output)}
@@ -213,7 +219,7 @@ class StrategyTools:
             capture_output=True,
             text=True,
             cwd=str(path.parent),
-            env=os.environ.copy(),
+            env=os.environ | {"ALMANAK_KEEPERHUB_CHAIN": self.chain},  # unset, the demos run on Base mainnet
             check=False,
             timeout=900,
         )
@@ -277,7 +283,8 @@ def build_server(tools: StrategyTools):
 
     @server.tool()
     async def run_failure_demo(name: str) -> dict[str, Any]:
-        """Run one recorded failure mode: revert, cap, duplicate, crash, selector or rpc."""
+        """Run one failure mode: revert, cap, duplicate, crash, selector, rpc or stale. Only revert is a pure
+        dry run; the others submit a transaction and need the server's --write."""
         return await tools.run_failure_demo(name)
 
     @server.tool()

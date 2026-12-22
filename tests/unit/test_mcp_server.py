@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import httpx
 import pytest
 import respx
 
+from almanak_keeperhub.bot import DEMOS
 from almanak_keeperhub.mcp_server import StrategyTools, build_server
 
 BASE = "https://app.keeperhub.com"
@@ -141,6 +143,27 @@ async def test_unknown_demo_is_refused(strategy_dir: Path) -> None:
     result = await make_tools(strategy_dir).run_failure_demo("nope")
     assert result["ok"] is False
     assert "duplicate" in result["error"]
+
+
+async def test_a_read_only_server_runs_no_demo_that_submits(strategy_dir: Path, monkeypatch) -> None:
+    ran: list[tuple[str, str]] = []
+
+    def fake_run(argv, **kwargs):
+        ran.append((Path(argv[1]).stem, kwargs["env"]["ALMANAK_KEEPERHUB_CHAIN"]))
+        return subprocess.CompletedProcess(argv, 0, "ok", "")
+
+    monkeypatch.delenv("ALMANAK_KEEPERHUB_CHAIN", raising=False)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    off = make_tools(strategy_dir)
+    for name in sorted(set(DEMOS) - {"revert"}):
+        refused = await off.run_failure_demo(name)
+        assert refused["ok"] is False and "--write" in refused["error"]
+    assert ran == []
+
+    assert (await off.run_failure_demo("revert"))["ok"] is True
+    assert (await make_tools(strategy_dir, allow_broadcast=True).run_failure_demo("duplicate"))["ok"] is True
+    # the server's chain reaches the demo, which would otherwise default to Base mainnet
+    assert ran == [("revert_caught_by_dry_run", "base_sepolia"), ("duplicate_blocked_by_idempotency", "base_sepolia")]
 
 
 async def test_server_registers_run_tick_only_with_write(strategy_dir: Path) -> None:
