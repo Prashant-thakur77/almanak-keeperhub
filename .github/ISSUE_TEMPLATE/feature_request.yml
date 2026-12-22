@@ -1,0 +1,15 @@
+name: Feature request
+description: Something this package should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: The strategy, chain or workflow, and where this package stops you.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
