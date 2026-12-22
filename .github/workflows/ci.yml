@@ -1,5 +1,13 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 5 * * 1" # weekly: a new upstream release can break an install without a commit here
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -11,4 +19,29 @@ jobs:
       - run: . .venv/bin/activate && ruff check almanak_keeperhub tests scripts && ruff format --check almanak_keeperhub tests scripts
       - run: . .venv/bin/activate && mypy almanak_keeperhub --ignore-missing-imports
       - run: . .venv/bin/activate && pytest -q
+  # The unit job installs from the checkout with the dev extras, which hides a missing dependency.
+  # This one installs the built wheel into an empty environment, as a user would.
+  fresh-install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        almanak: ["", "almanak==2.28.0"] # the newest allowed release, and the oldest supported one
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build
+      - run: scripts/smoke_install.sh dist/*.whl ${{ matrix.almanak }}
+  # The same check against PyPI, for the package that is already published.
+  published:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: scripts/smoke_install.sh almanak-keeperhub
   # tests/e2e/rehearsal.sh needs foundry and a Base RPC; run it manually before a release.
