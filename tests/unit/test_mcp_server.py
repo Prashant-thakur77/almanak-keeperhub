@@ -110,7 +110,7 @@ async def test_run_tick_is_refused_unless_the_server_allows_broadcast(strategy_d
     assert off_exit["ok"] is False and "--write" in off_exit["error"]
     assert (await on.exit_position(confirm=False))["ok"] is False
     await on.exit_position(confirm=True)
-    assert seen[-1] == ["exit", "-d", str(strategy_dir), "--chain", "base_sepolia"]
+    assert seen[-1] == ["exit", "-d", str(strategy_dir), "--chain", "base_sepolia", "--yes"]
 
 
 async def test_run_tick_reports_the_executions_it_produced(strategy_dir: Path) -> None:
@@ -169,7 +169,7 @@ async def test_guard_tools_mirror_the_bot(strategy_dir: Path, monkeypatch) -> No
     assert refused["ok"] is False and "--write" in refused["error"] and seen == []
     assert (await on.guard_exit(confirm=False))["ok"] is False and seen == []
     assert (await on.guard_exit(confirm=True))["ok"] is True
-    assert seen[-1] == ["exit-guard", "run", "-d", str(strategy_dir), "--chain", "base_sepolia"]
+    assert seen[-1] == ["exit-guard", "run", "-d", str(strategy_dir), "--chain", "base_sepolia", "--yes"]
     assert (await off.guard_stale())["ok"] is True
     assert seen[-1] == ["exit-guard", "run", "-d", str(strategy_dir), "--chain", "base_sepolia", "--stale"]
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from eth_abi import encode
-from eth_utils import function_signature_to_4byte_selector
+from eth_utils import function_signature_to_4byte_selector, to_checksum_address
 
 from almanak_keeperhub.client import ContractCall, GuardedOutcome, KeeperHubClient
 from almanak_keeperhub.receipts import ReceiptLog
@@ -176,8 +176,8 @@ async def current_shares(rpc_url: str, vault: str, wallet: str) -> int:
     provider = AsyncHTTPProvider(rpc_url)
     try:
         web3 = AsyncWeb3(provider)
-        contract = web3.eth.contract(address=web3.to_checksum_address(vault), abi=BALANCE_OF_ABI)
-        return int(await contract.functions.balanceOf(web3.to_checksum_address(wallet)).call())
+        contract = web3.eth.contract(address=to_checksum_address(vault), abi=BALANCE_OF_ABI)
+        return int(await contract.functions.balanceOf(to_checksum_address(wallet)).call())
     finally:
         await provider.disconnect()
 

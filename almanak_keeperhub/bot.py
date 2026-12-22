@@ -490,11 +490,12 @@ class OperatorBot:
         try:
             if action == "guard":
                 return await self._run_cli(
-                    ["exit-guard", "run", "-d", str(self._strategy_dir), "--chain", self._chain], "workflow guard"
+                    ["exit-guard", "run", "-d", str(self._strategy_dir), "--chain", self._chain, "--yes"],
+                    "workflow guard",
                 )
             if action == "exit":
                 return await self._run_cli(
-                    ["exit", "-d", str(self._strategy_dir), "--chain", self._chain], "guarded exit"
+                    ["exit", "-d", str(self._strategy_dir), "--chain", self._chain, "--yes"], "guarded exit"
                 )
             # --fresh: the position may have been exited outside Almanak (a guarded exit through KeeperHub),
             # and a tick against that stale state answers HOLD instead of acting.

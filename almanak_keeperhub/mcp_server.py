@@ -160,7 +160,7 @@ class StrategyTools:
                 "ok": False,
                 "error": "a real exit signs and broadcasts through KeeperHub; call again with confirm=true",
             }
-        return await self._cli(["exit", "-d", str(self.strategy_dir), "--chain", self.chain])
+        return await self._cli(["exit", "-d", str(self.strategy_dir), "--chain", self.chain, "--yes"])
 
     async def guard_exit(self, confirm: bool = False) -> dict[str, Any]:
         """The exit as a KeeperHub workflow: KeeperHub's engine reads the shares, a Condition node compares
@@ -172,7 +172,7 @@ class StrategyTools:
                 "ok": False,
                 "error": "a live decision redeems through KeeperHub's engine; call again with confirm=true",
             }
-        return await self._cli(["exit-guard", "run", "-d", str(self.strategy_dir), "--chain", self.chain])
+        return await self._cli(["exit-guard", "run", "-d", str(self.strategy_dir), "--chain", self.chain, "--yes"])
 
     async def guard_stale(self) -> dict[str, Any]:
         """Send the workflow a decision one share above the position. The Condition stops it and nothing
