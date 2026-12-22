@@ -444,8 +444,8 @@ class OperatorBot:
         )
 
     async def _guard(self, args: list[str]) -> str:
-        """The guarded exit as a KeeperHub workflow (exit-guard run). `stale` asks for one share more
-        than the position holds, so the Condition node stops it and nothing is broadcast: no confirm."""
+        """The guarded exit as a KeeperHub workflow (exit-guard run). `stale` asks for more shares
+        than any position can hold, so the Condition node stops it and nothing is broadcast: no confirm."""
         if args and args[0].lower() == "stale":
             if self._busy:
                 return f"Still working on the {self._busy}. Wait for its reply."

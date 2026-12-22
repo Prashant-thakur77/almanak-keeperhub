@@ -146,9 +146,9 @@ async def _no_sleep(_seconds: float) -> None:
     return None
 
 
-def test_run_stale_asks_for_one_share_more_than_held_and_reports_the_stop(tmp_path, monkeypatch) -> None:
-    """`exit-guard run --stale` sends a decision the position cannot cover; the trace shows the
-    Condition stopping the workflow and the exit code says the guard did its job."""
+def test_run_stale_asks_for_more_than_any_deposit_could_cover_and_reports_the_stop(tmp_path, monkeypatch) -> None:
+    """`exit-guard run --stale` sends a decision no position can cover, so a deposit landing right after our
+    read cannot turn it into a redeem. The trace shows the Condition stopping the workflow."""
     import json
 
     from click.testing import CliRunner
@@ -188,9 +188,9 @@ def test_run_stale_asks_for_one_share_more_than_held_and_reports_the_stop(tmp_pa
         cli.main, ["exit-guard", "run", "-d", str(tmp_path), "--chain", "base_sepolia", "--stale"]
     )
     assert result.exit_code == 0, result.output
-    assert asked == {"workflow_id": "zhanaalz8k47rrjspihct", "input": {"shares": "5000001"}}
+    assert asked == {"workflow_id": "zhanaalz8k47rrjspihct", "input": {"shares": "9" * 38}}
     assert "executed          : False" in result.output
     assert "trigger:completed -> shares:completed -> gate:completed  (3 of 4 steps)" in result.output
     assert "stopped at the Condition" in result.output
     state = json.loads((tmp_path / "keeperhub-exit-guard.json").read_text())
-    assert state["manual_runs"][-1]["stopped_at_gate"] is True and state["manual_runs"][-1]["shares"] == 5_000_001
+    assert state["manual_runs"][-1]["stopped_at_gate"] is True and state["manual_runs"][-1]["shares"] == 10**38 - 1
