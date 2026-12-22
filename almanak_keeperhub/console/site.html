@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>almanak-keeperhub · Almanak decides, KeeperHub lands it</title>
-<meta name="description" content="Every Almanak strategy, unchanged, executed through KeeperHub: dry run, enclave signing, one idempotency key per intent, verified receipts. Live proof, refreshed by a runner every six hours.">
+<meta name="description" content="Every Almanak strategy, unchanged, executed through KeeperHub: dry run, enclave signing, one idempotency key per intent, verified receipts. Recorded proof on Base Sepolia.">
 <meta property="og:title" content="almanak-keeperhub">
-<meta property="og:description" content="Almanak decides. KeeperHub lands it. No strategy code changes. Live proof on Base Sepolia, refreshed every six hours.">
+<meta property="og:description" content="Almanak decides. KeeperHub lands it. No strategy code changes. Recorded proof on Base Sepolia.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://prashant-thakur77.github.io/almanak-keeperhub/">
 <meta property="og:image" content="https://prashant-thakur77.github.io/almanak-keeperhub/og.png">
@@ -85,9 +85,6 @@
   .figure{font-size:var(--display);line-height:.92;letter-spacing:-.035em;font-weight:700;font-variant-numeric:tabular-nums}
   .body-lg{font-size:var(--body-lg);line-height:1.5;max-width:66ch}
   .tick{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:24px}
-  .tick svg{width:44px;height:44px;transform:rotate(-90deg)}
-  .tick .bg{fill:none;stroke:var(--sunken);stroke-width:4}
-  .tick .fg{fill:none;stroke:var(--mint);stroke-width:4;stroke-linecap:round;stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset 900ms var(--ease)}
   .tick .mono-ui{color:var(--ink)}
   .statement{font-size:clamp(24px,2.9vw,42px);line-height:1.22;letter-spacing:-.032em;font-weight:500;max-width:none;color:var(--heading)}
   .eyebrow{font-family:var(--mono);font-size:var(--micro);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -401,10 +398,10 @@
   <!-- 02 / LIVE PROOF -->
   <section class="wrap" id="live" data-band="light">
     <div class="g" style="align-items:start;margin-bottom:40px">
-      <div class="rail"><div class="eyebrow">02 / Live proof</div></div>
+      <div class="rail"><div class="eyebrow">02 / Recorded proof</div></div>
       <div class="main">
-        <p class="statement rv"><span class="ln"><span>Every number on this page</span></span><span class="ln"><span>is read from a file a real run wrote,</span></span><span class="ln"><span>and a runner rewrites those files</span></span><span class="ln"><span>every six hours.</span></span></p>
-        <div class="tick"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"/><circle class="fg" id="tick-arc" cx="22" cy="22" r="18"/></svg><div><div class="mono-label">Next runner tick</div><div class="mono-ui" id="next-run">…</div></div><div><div class="mono-label">Proof as of</div><div class="mono-ui" id="fresh">loading the latest run…</div></div></div>
+        <p class="statement rv"><span class="ln"><span>Every number on this page</span></span><span class="ln"><span>is read from a file a real run wrote.</span></span></p>
+        <div class="tick"><div><div class="mono-label">Proof as of</div><div class="mono-ui" id="fresh">loading the latest run…</div></div></div>
       </div>
     </div>
     <div class="figures above" id="strip"></div>
@@ -537,7 +534,7 @@
       <div class="table-wrap"><table id="results"><thead><tr><th>Measure</th><th>Result</th></tr></thead><tbody></tbody></table></div>
       <div class="g" style="margin-top:var(--band)">
         <div class="rail"><div class="eyebrow">Live</div></div>
-        <div class="main"><h2 class="rv"><span class="ln"><span>The latest lifecycle, run by a GitHub runner</span></span><span class="ln"><span>with nobody present.</span></span></h2><p class="lede">Every six hours a runner ticks the strategy through KeeperHub, exits through the guarded redeem, checks eleven API behaviours against production, and republishes this site.</p></div>
+        <div class="main"><h2 class="rv"><span class="ln"><span>The latest lifecycle, run by a GitHub runner</span></span><span class="ln"><span>with nobody present.</span></span></h2><p class="lede">A GitHub runner ticks the strategy through KeeperHub, exits through the guarded redeem, checks eleven API behaviours against production, and republishes this site. It ran every six hours in September 2026 and is started by hand since.</p></div>
       </div>
       <div class="grid3 route" id="lifecycle" style="margin-top:40px"></div>
     </div>
@@ -614,19 +611,19 @@
     <div class="wrap above">
       <div class="g" style="margin-bottom:48px">
         <div class="rail"><div class="eyebrow">11 / Upstream</div></div>
-        <div class="main"><h2 class="display rv"><span class="ln"><span>What this project fixed</span></span><span class="ln"><span>in KeeperHub, it now uses.</span></span></h2><p class="lede">Four gaps met while building, each filed, accepted and built to the maintainers' spec; then three of their own backlog issues. Two are merged and live on production; the runner's next tick used them without a change here. The other five are in review.</p></div>
+        <div class="main"><h2 class="display rv"><span class="ln"><span>What this project fixed</span></span><span class="ln"><span>in KeeperHub, it now uses.</span></span></h2><p class="lede">Four gaps met while building, each filed, accepted and built to the maintainers' spec; then three of their own backlog issues. All seven are merged. The first two were live on production within days, and the runner's next tick used them without a change here.</p></div>
       </div>
-      <div class="segbar" aria-label="Eight changes: two merged, five in review, one proposed"><span class="seg merged"></span><span class="seg merged"></span><span class="seg review"></span><span class="seg review"></span><span class="seg review"></span><span class="seg review"></span><span class="seg review"></span><span class="seg proposed"></span></div>
-      <div class="seglegend"><span><i class="merged"></i>2 merged, live on production</span><span><i class="review"></i>5 in review</span><span><i class="proposed"></i>1 proposed to Almanak</span></div>
+      <div class="segbar" aria-label="Seven pull requests, all merged"><span class="seg merged"></span><span class="seg merged"></span><span class="seg merged"></span><span class="seg merged"></span><span class="seg merged"></span><span class="seg merged"></span><span class="seg merged"></span></div>
+      <div class="seglegend"><span><i class="merged"></i>7 of 7 merged</span></div>
       <div class="table-wrap"><table><thead><tr><th>Change</th><th>Issue</th><th>Pull request</th><th>State</th></tr></thead><tbody>
         <tr><td>Raw calldata on <code>POST /api/execute/contract-call</code>: send the bytes a framework compiled, KeeperHub decodes them losslessly</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2426">#2426</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2449">#2449</a></td><td><span class="chip good">merged</span></td></tr>
         <tr><td>Simulate a sequence of calls against the state the earlier ones produce (<code>eth_simulateV1</code>, with a state-override fallback)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2427">#2427</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2452">#2452</a></td><td><span class="chip good">merged</span></td></tr>
-        <tr><td>The acting wallet on sponsored executions (<code>executedCall.from</code>)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2428">#2428</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2450">#2450</a></td><td><span class="chip info">in review</span></td></tr>
-        <tr><td>Workflow preflight simulates consecutive write nodes against the state the earlier ones produced</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2519">#2519</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2531">#2531</a></td><td><span class="chip info">in review</span></td></tr>
-        <tr><td>An approve with no upstream allowance check gets a hint that does not claim redundancy (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2367">#2367</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2533">#2533</a></td><td><span class="chip info">in review</span></td></tr>
-        <tr><td>The EVM chain runbook, and a seed that fails instead of warning on a chain with no explorer (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2497">#2497</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2532">#2532</a></td><td><span class="chip info">in review</span></td></tr>
-        <tr><td><code>math/aggregate</code> no longer truncates a fraction next to a wei amount; fixed point through the post-operation (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2496">#2496</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2534">#2534</a></td><td><span class="chip info">in review</span></td></tr>
-        <tr><td>Almanak: a pluggable execution backend for the gateway, with a diff that applies to their <code>main</code></td><td><a href="https://github.com/almanak-co/sdk/issues/3">almanak-co/sdk#3</a></td><td>diff in the issue</td><td><span class="chip info">open</span></td></tr>
+        <tr><td>The acting wallet on sponsored executions (<code>executedCall.from</code>)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2428">#2428</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2450">#2450</a></td><td><span class="chip good">merged</span></td></tr>
+        <tr><td>Workflow preflight simulates consecutive write nodes against the state the earlier ones produced</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2519">#2519</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2531">#2531</a></td><td><span class="chip good">merged</span></td></tr>
+        <tr><td>An approve with no upstream allowance check gets a hint that does not claim redundancy (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2367">#2367</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2533">#2533</a></td><td><span class="chip good">merged</span></td></tr>
+        <tr><td>The EVM chain runbook, and a seed that fails instead of warning on a chain with no explorer (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2497">#2497</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2532">#2532</a></td><td><span class="chip good">merged</span></td></tr>
+        <tr><td><code>math/aggregate</code> no longer truncates a fraction next to a wei amount; fixed point through the post-operation (maintainer-filed)</td><td><a href="https://github.com/KeeperHub/keeperhub/issues/2496">#2496</a></td><td><a href="https://github.com/KeeperHub/keeperhub/pull/2534">#2534</a></td><td><span class="chip good">merged</span></td></tr>
+        <tr><td>Almanak: a pluggable execution backend for the gateway, with a diff that applies to their <code>main</code></td><td><a href="https://github.com/almanak-co/sdk/issues/3">almanak-co/sdk#3</a></td><td>diff in the issue</td><td><span class="chip info">closed, 2.x takes no changes</span></td></tr>
       </tbody></table></div>
       <p class="lede">Three defects in the merged simulator's fallback path were found by other contributors within two days (<a href="https://github.com/KeeperHub/keeperhub/issues/2517">#2517</a>, <a href="https://github.com/KeeperHub/keeperhub/issues/2541">#2541</a>, <a href="https://github.com/KeeperHub/keeperhub/issues/2542">#2542</a>); the path this runner uses is not affected.</p>
     </div>
@@ -795,7 +792,7 @@ almanak-keeperhub api-features --chain base_sepolia
       ["Refused before broadcast", pad(s.refused_before_broadcast + s.dry_run_refusals), "dry runs that would revert, and caps", "warn"],
       ["Replays, no resend", pad(s.replays), "same key, same execution", "blue"],
       ["Live conformance", c ? `${pad(c.passed)}/${pad(c.passed + c.failed)}` : "—", "documented API behaviours, on production", c && !c.failed ? "good" : "warn"],
-      ["PRs merged upstream", "002", "of 7 opened; five in review", "blue"],
+      ["PRs merged upstream", "007", "of 7 opened", "blue"],
     ];
     $("strip").innerHTML = items.map(([l, v, sub, k], i) => `<div class="mask rv" style="--i:${i}"><div class="up fig ${k}"><div class="figure">${esc(v)}</div><div class="mono-label">${esc(l)}</div><div class="sub">${esc(sub)}</div></div></div>`).join("");
     watch($("strip"));
@@ -832,8 +829,8 @@ almanak-keeperhub api-features --chain base_sepolia
     rows.push(["Executions on this site, all verified", `<b>${s.executions}</b> (${s.verified} verified, ${s.failed} failed)`]);
     rows.push(["Private keys on the machine", "0"]);
     rows.push(["Strategy code changed", "1 line (the chain list)"]);
-    rows.push(["Tests", "576 unit and property, 11 live against production every six hours, a fork rehearsal against both API generations"]);
-    rows.push(["Features contributed upstream to KeeperHub", "4 issues filed, 4 accepted; 7 pull requests, <b>2 merged and live on production</b>, 5 in review, 3 of them on maintainer-filed issues"]);
+    rows.push(["Tests", "590 unit and property, 11 live against production, a fork rehearsal against both API generations"]);
+    rows.push(["Features contributed upstream to KeeperHub", "4 issues filed, 4 accepted; 7 pull requests, <b>all merged</b>, 3 of them on maintainer-filed issues"]);
     $("results").querySelector("tbody").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
   }
   function lifecycle(ex) {
@@ -875,17 +872,6 @@ almanak-keeperhub api-features --chain base_sepolia
     if (!m) return;
     $("video-box").innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${m[1]}" title="almanak-keeperhub demo" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
   }
-  function nextRun(snapshot) {
-    const paint = () => {
-      const now = new Date();
-      const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Math.floor(now.getUTCHours() / 6) * 6, 17));
-      if (next <= now) next.setUTCHours(next.getUTCHours() + 6);
-      const mins = Math.max(0, Math.round((next - now) / 60000));
-      $("next-run").textContent = `in ${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, "0")} min · ${next.toISOString().slice(11, 16)} UTC`;
-      const arc = $("tick-arc"); if (arc) arc.style.strokeDashoffset = String((113.1 * (mins / 360)).toFixed(1));
-    };
-    paint(); setInterval(paint, 30000);
-  }
   function gateCase() {
     if (reduced) return;
     const paint = () => { const t = (performance.now() / 1000) % 10, stale = t >= 5; $("g-decided").textContent = stale ? "5000001" : "5000000"; $("g-case").textContent = stale ? "stale decision: one share more than held, stopped at the Condition" : "live decision: the balance covers it, the redeem runs"; };
@@ -897,7 +883,7 @@ almanak-keeperhub api-features --chain base_sepolia
     try { cfg = await (await fetch("site.json")).json(); } catch (e) { cfg = null; }
     const s = state.summary, c = state.conformance, f = state.api_features;
     $("fresh").textContent = state.snapshot_at || state.generated_at || "";
-    figures(s, state); ticker(state.executions || []); pipeline(s); results(state.benchmark, s); lifecycle(state.executions || []); failures(state.failure_modes || []); video(cfg); nextRun(state.snapshot_at); gateCase(); queueLines(); setTimeout(queueLines, 1200);
+    figures(s, state); ticker(state.executions || []); pipeline(s); results(state.benchmark, s); lifecycle(state.executions || []); failures(state.failure_modes || []); video(cfg); gateCase(); queueLines(); setTimeout(queueLines, 1200);
     $("footer").innerHTML = [
       `Published by the <a href="https://github.com/Prashant-thakur77/almanak-keeperhub/actions/workflows/proof.yml" style="color:var(--stone)">proof workflow</a> on ${esc(state.snapshot_at || "")}`,
       f ? `raw calldata: ${f.raw_calldata ? "yes" : "not yet"}, sequence dry runs: ${f.call_sequence ? "yes" : "not yet"}` : "",

@@ -4,8 +4,8 @@
 # Runs the packaged demo strategy for one tick (approve + deposit 5 test USDC into the
 # TestVault), redeems the position through KeeperHub so the USDC comes back, merges every
 # receipts log into docs/all-receipts.json, and re-exports the static console into docs/.
-# The scheduled workflow in .github/workflows/proof.yml runs exactly this on a bare runner
-# and commits the result, so the public console keeps gaining executions nobody typed in.
+# The proof workflow in .github/workflows/proof.yml, started by hand, runs exactly this on a
+# bare runner and commits the result.
 #
 #   scripts/proof_tick.sh             # needs KEEPERHUB_API_KEY (mcp:write)
 #   scripts/proof_tick.sh --no-tick   # only merge and export
