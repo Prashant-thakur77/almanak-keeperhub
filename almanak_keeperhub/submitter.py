@@ -263,7 +263,7 @@ class KeeperHubSubmitter(Submitter):
             ) from exc
         envelope = await self._resolve_hash(await self._send(call, key, open_before), key)
         if envelope.transaction_hash is not None:
-            self._executions.setdefault(envelope.transaction_hash.lower(), envelope)
+            self._executions[envelope.transaction_hash.lower()] = envelope
             self._receipts.record(
                 envelope.execution_id,
                 chain_id=call.chain_id,
