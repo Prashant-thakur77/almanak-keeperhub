@@ -23,6 +23,10 @@ from almanak_keeperhub.receipts import ReceiptLog
 
 logger = logging.getLogger(__name__)
 
+# What a deliberately outdated decision asks for. More than any balance can reach, so a deposit that lands
+# between our read and KeeperHub's own check cannot turn the demonstration into a redeem.
+BEYOND_ANY_BALANCE = 10**38 - 1
+
 BALANCE_OF_ABI = [
     {
         "type": "function",

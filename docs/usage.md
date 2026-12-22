@@ -64,7 +64,7 @@ command stops. On a mainnet it asks before it redeems; `--yes` skips the questio
 ```bash
 almanak-keeperhub exit-guard deploy     # creates and validates the workflow; nothing runs yet
 almanak-keeperhub exit-guard run        # sends the decision; a Condition node checks it before the redeem
-almanak-keeperhub exit-guard run --stale    # a decision that is one share too large, to see it refused
+almanak-keeperhub exit-guard run --stale    # a decision no position can cover, to see it refused
 almanak-keeperhub exit-guard status
 ```
 
