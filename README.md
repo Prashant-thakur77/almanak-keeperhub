@@ -11,8 +11,8 @@ Run Almanak DeFi strategies through KeeperHub, with no private key on your machi
 
 - **Checked first:** each strategy transaction is dry-run before it is sent.
 - **No double sends:** a retry within 24 hours reuses the same key, so finished work is not sent again.
-- **Survives crashes:** in testing, 10 of 10 killed processes recovered without resending.
-- **Tested:** 590 unit and property tests.
+- **Survives crashes:** work is saved before it is sent. If the answer is lost, nothing new goes out until you settle it.
+- **Tested:** 626 unit and property tests, including one that kills a real process in the middle of a send.
 
 Building it also led to 7 merged pull requests in KeeperHub.
 
@@ -54,6 +54,12 @@ again. It costs nothing: the USDC comes from a faucet, and KeeperHub has sponsor
    almanak-keeperhub doctor --chain base_sepolia
    ```
 
+   See the safety check work first. This asks for a deposit far above your balance, and sends nothing:
+
+   ```bash
+   almanak-keeperhub demo revert
+   ```
+
 3. Send that address some Base Sepolia USDC from [Circle's faucet](https://faucet.circle.com).
 4. Run it, one step at a time:
 
@@ -91,13 +97,16 @@ decides what to do    dry run, retry key,    signs in its enclave,
 3. **Receipt.** The package waits for KeeperHub's verified receipt and gives it to Almanak in Almanak's own format, so
    position tracking keeps working.
 
-Every execution is written to `keeperhub-receipts.json` in the strategy's directory as soon as KeeperHub answers. If
-the process dies after that, the next one reads the file and picks up the same execution.
+Every execution is written to `keeperhub-receipts.json` in the strategy's directory. The work itself is saved before it
+is sent, so a crash at any point leaves a trace: the next run picks up the same execution, or stops and asks you to run
+`almanak-keeperhub recover`.
 
 There is more around that core:
 
 | Command | What it is for |
 |---|---|
+| `almanak-keeperhub recover` | Settle a send whose answer was lost in a crash or a timeout, without doing it twice |
+| `almanak-keeperhub demo` | Cause one of seven failures on purpose and see how it is handled |
 | `almanak-keeperhub exit` | Redeem a vault position. KeeperHub re-reads the balance right before it acts and refuses an outdated decision |
 | `almanak-keeperhub exit-guard` | The same check as a KeeperHub workflow |
 | `almanak-keeperhub keeper` | A scheduled KeeperHub workflow that deposits idle balances, with no Almanak process running |
@@ -113,13 +122,15 @@ and what a stolen API key can and cannot do.
 
 - **Almanak 3.x does not work.** It removed the interfaces this package uses. The package pins `almanak<3`.
 - **No mainnet run yet.** Every recorded run through the hosted KeeperHub was on Base Sepolia. Start small.
-- **Retry protection lasts 24 hours**, the time KeeperHub remembers a key, and covers retries of one decision. If the
-  process dies before KeeperHub's answer is written down, and the strategy then decides again, that counts as new work
-  and is sent. Check KeeperHub's run history after a crash.
+- **Retry protection lasts 24 hours**, the time KeeperHub remembers a key. A send that is still unanswered after that has
+  to be checked by hand in KeeperHub's run history.
+- **A lost answer needs you.** The package stops instead of guessing, so an unattended bot waits until someone runs
+  `recover`. Two directories that use one wallet do not see each other's unanswered sends.
 - **A bundle is not atomic.** Its transactions are sent one by one, each after the last is confirmed, so an approve
   can land and the deposit after it fail.
 - **Exits are checked differently.** `exit` and `exit-guard` compare your balance at the moment of sending instead of
-  doing a dry run first. `exit --simulate` gives you the dry run. Both work on Base and Base Sepolia only.
+  doing a dry run first. `exit --simulate` gives you the dry run. Only Base and
+  Base Sepolia have been tried in a full run.
 - **KeeperHub's limits apply**, such as 100 USD per stablecoin transfer. If KeeperHub is down, nothing is sent.
 - **Almanak's Safe mode is not supported**, and neither is Windows.
 - **Some receipts have no event logs.** If your RPC cannot return a receipt in time, the package uses KeeperHub's
@@ -134,17 +145,21 @@ a [demo video](https://youtu.be/wdZJTSivzRI).
 
 ## Maintenance and how Codex would help
 
-I maintain this project alone: code, tests, releases, docs and issues. This code handles real transactions, so a missed bug can cost someone money. Adoption is still early.
+I maintain this project alone: code, tests, releases, docs and issues. Adoption is still early, but the stakes are not
+small. This code can move real money, it sits between two projects that change often, and nobody else reviews my changes.
 
-The work ahead, and where Codex would help:
+The usual way to run a trading bot is to leave a private key on a server. This package takes the key off the machine and
+keeps the strategy as it is. Along the way, 7 of my pull requests were merged into KeeperHub itself.
 
-| Work | Why it matters | How Codex would help |
+Where Codex would help, with the work that is waiting:
+
+| Work | Why it matters | What Codex would do |
 |---|---|---|
-| Almanak 3.x support | 3.x removed the interfaces this package uses | Compare the two versions, plan the port and write its tests |
-| Crash and duplicate-send tests | These bugs can move money twice | Find untested failure cases and add regression tests |
-| Pull request review | There is no second reviewer | Review every change before I merge it |
-| Upstream changes | Almanak and KeeperHub both change often | Spot breaking changes early and draft fixes |
-| Releases | A fresh install broke when Almanak 3.0 came out | Check clean installs and draft release notes |
+| [Almanak 3.x](https://github.com/Prashant-thakur77/almanak-keeperhub/issues/8) | New Almanak users start on 3.x, which removed the interfaces this package uses | Compare the two versions, plan the port and write its tests |
+| Failure cases | [One lost answer](https://github.com/Prashant-thakur77/almanak-keeperhub/issues/7) could move money twice, and 590 passing tests had missed it | Look for the next one: read each path that sends, and write the test that breaks it |
+| Reviews | There is no second reviewer for code that signs transactions | Review every pull request before I merge it |
+| Upstream changes | Almanak 3.0 broke a fresh install of this package | Read new Almanak and KeeperHub releases, and draft the fix before users hit it |
+| [Windows](https://github.com/Prashant-thakur77/almanak-keeperhub/issues/13) and new contributors | Outside help needs quick answers | Triage issues, reproduce reports and prepare small fixes |
 
 The [roadmap](https://github.com/Prashant-thakur77/almanak-keeperhub/blob/main/docs/roadmap.md) has the order, and the
 [changelog](https://github.com/Prashant-thakur77/almanak-keeperhub/blob/main/CHANGELOG.md) has what changed. To help,

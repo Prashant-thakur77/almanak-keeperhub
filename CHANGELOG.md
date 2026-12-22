@@ -2,6 +2,31 @@
 
 All notable changes to `almanak-keeperhub`. Versions follow semver.
 
+## 1.2.0 — 2026-12-22
+
+A lost answer can no longer lead to a second send, and exits work on more chains.
+
+Sending:
+
+- Every write is saved before it is sent. If the process dies or gives up before KeeperHub's answer is saved, `run`
+  stops before the strategy decides, and nothing different is sent. Before, the next decision was sent as new work, next
+  to the first one. This covers `run`, `ax` and `exit`.
+- New command `almanak-keeperhub recover`: shows unanswered work and settles it. `--finish` asks KeeperHub again under
+  the first key, `--discard` forgets it. Without an option it sends nothing.
+
+Exits:
+
+- `exit` and `exit-guard` work on every EVM chain Almanak knows, not only Base and Base Sepolia. Every chain except
+  Base Sepolia asks first.
+- `exit-guard run --stale` asks for more shares than any balance can reach. It asked for one more than the balance, so a
+  deposit at the wrong moment could turn the demonstration into a redeem.
+
+Failure demos:
+
+- They ship in the package. The bot's `/demo` and the MCP tool `run_failure_demo` failed after `pip install`.
+- New command `almanak-keeperhub demo <name>`, on Base Sepolia by default. The scripts used to default to Base mainnet.
+  They moved from `demos/failure_modes/` to `almanak_keeperhub/failure_demos/`.
+
 ## 1.1.1 — 2026-12-22
 
 Fixes a fresh install, which crashed, guarded exits that could act on the wrong vault, and a read-only MCP server that
