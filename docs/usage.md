@@ -66,7 +66,11 @@ it changed.
 
 A decision to exit can be out of date by the time it is carried out: something else already redeemed, or a deposit
 landed. Both exits have KeeperHub read the balance right before the redeem and refuse if it no longer covers the
-decision. They work on Base and Base Sepolia.
+decision.
+
+They take the chain from `config.json` or `--chain`, and work on any EVM chain that both Almanak and KeeperHub support.
+Every chain except Base Sepolia asks before it redeems. The balance is read from `ALMANAK_<CHAIN>_RPC_URL`, or from the
+chain's public RPC. Only Base and Base Sepolia have been tried in a full run, so start with `exit --simulate`.
 
 ```bash
 almanak-keeperhub exit --simulate       # check and dry run, nothing signed

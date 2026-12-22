@@ -10,6 +10,7 @@ from click.testing import CliRunner
 
 from almanak_keeperhub import cli, guarded_exit, keeper
 from almanak_keeperhub.client import ConditionResult, GuardedOutcome, KeeperHubClient
+from almanak_keeperhub.exit_targets import exit_targets
 
 MINE = "0x" + "11" * 20
 OTHER = "0x" + "22" * 20
@@ -150,3 +151,38 @@ def test_exit_guard_run_refuses_a_target_the_workflow_was_not_deployed_for(
     result = CliRunner().invoke(cli.main, ["exit-guard", "run", "-d", str(tmp_path), "--yes", *extra])
     assert result.exit_code == 1 and triggered == []
     assert "deploy" in result.output
+
+
+def test_an_exit_works_on_any_evm_chain_almanak_knows_and_asks_first(tmp_path: Path, redeemed: list[str]) -> None:
+    _config(tmp_path, chain="arbitrum")
+    args = ["exit", "-d", str(tmp_path)]
+    declined = CliRunner().invoke(cli.main, args, input="n\n")
+    assert declined.exit_code == 2 and redeemed == []
+    result = CliRunner().invoke(cli.main, [*args, "--yes"])
+    assert result.exit_code == 0 and redeemed == [MINE]
+    assert "on arbitrum" in result.output and "https://arbiscan.io/tx/0x" in result.output
+
+    shown = CliRunner().invoke(cli.main, ["exit-guard", "show", "-d", str(tmp_path)])
+    assert json.loads(shown.output)["nodes"][3]["data"]["config"]["network"] == "42161"
+
+
+def test_the_testnet_exit_does_not_ask(tmp_path: Path, redeemed: list[str]) -> None:
+    _config(tmp_path, chain="base_sepolia")
+    assert CliRunner().invoke(cli.main, ["exit", "-d", str(tmp_path)]).exit_code == 0
+    assert redeemed == [MINE]
+
+
+def test_the_configured_rpc_wins_over_the_public_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("ALMANAK_ARBITRUM_RPC_URL", raising=False)
+    public = exit_targets("arbitrum", MINE)
+    assert (public.chain_id, public.explorer) == (42161, "https://arbiscan.io/tx/")
+    assert public.rpc.startswith("https://")
+    monkeypatch.setenv("ALMANAK_ARBITRUM_RPC_URL", "http://127.0.0.1:1")
+    assert exit_targets("arbitrum", MINE).rpc == "http://127.0.0.1:1"
+
+
+@pytest.mark.parametrize("chain", ["nowhere", "solana"])
+def test_a_chain_without_evm_accounts_is_refused(tmp_path: Path, redeemed: list[str], chain: str) -> None:
+    _config(tmp_path, chain=chain)
+    result = CliRunner().invoke(cli.main, ["exit", "-d", str(tmp_path), "--yes"])
+    assert result.exit_code == 1 and chain in result.output and redeemed == []

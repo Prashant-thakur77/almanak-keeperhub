@@ -1,12 +1,12 @@
-"""Chain-specific targets for the guarded exits, the demos and the benchmark.
+"""Chain-specific targets for the demos and the benchmark.
 
 ``ALMANAK_KEEPERHUB_CHAIN`` selects ``base`` (default, mainnet) or
 ``base_sepolia`` (the free path). The vault on Base Sepolia is the
 ``contracts/TestVault.sol`` you deployed; pass it in ``ALMANAK_KEEPERHUB_VAULT``
 or let it be read from ``demos/metamorpho_base_sepolia/config.json``.
 
-The demo vaults are for the demos only: a command that acts on a user's strategy passes
-its own vault to ``demo_targets``.
+The demo vaults are for the demos only: a command that acts on a user's strategy takes its
+targets from ``exit_targets``.
 """
 
 from __future__ import annotations

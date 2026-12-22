@@ -436,11 +436,13 @@ def _strategy_vault(working_dir: Path, chain: str, explicit: str | None) -> str:
 
 
 def _exit_targets(working_dir: str, chain_name: str | None, vault: str | None) -> Any:
-    from almanak_keeperhub.demo_targets import demo_targets
+    from almanak_keeperhub.exit_targets import exit_targets
 
     chain = chain_name or _chain_from_config(Path(working_dir), None) or "base"
-    os.environ["ALMANAK_KEEPERHUB_CHAIN"] = chain
-    return demo_targets(_strategy_vault(Path(working_dir), chain, vault))
+    try:
+        return exit_targets(chain, _strategy_vault(Path(working_dir), chain, vault))
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def _confirm_mainnet(chain_id: int) -> bool:
