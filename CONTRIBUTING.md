@@ -51,6 +51,19 @@ A bug fix comes with a test that fails without it.
 One topic per pull request, with a short description of what changed and how you tested it. Add a line to
 `CHANGELOG.md` when users would notice the change.
 
+## Releases
+
+For the maintainer:
+
+1. Set the version in `pyproject.toml` and `almanak_keeperhub/__init__.py`, and date its section in `CHANGELOG.md`.
+2. Run `tests/e2e/rehearsal.sh --testnet` on the oldest and the newest supported Almanak.
+3. Publish a GitHub release tagged `v<version>`. The `release` workflow builds the package, installs it into an empty
+   environment, and publishes it to PyPI.
+
+PyPI has to trust the workflow once, in the project's
+[publishing settings](https://pypi.org/manage/project/almanak-keeperhub/settings/publishing/): owner
+`Prashant-thakur77`, repository `almanak-keeperhub`, workflow `release.yml`, environment `pypi`.
+
 ## Security
 
 Do not open a public issue for a vulnerability. See [SECURITY.md](SECURITY.md#reporting).
