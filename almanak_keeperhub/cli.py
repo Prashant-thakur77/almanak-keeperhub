@@ -1288,7 +1288,7 @@ def exit_guard_deploy(working_dir: str, chain_name: str | None, vault: str | Non
 @click.option(
     "--stale",
     is_flag=True,
-    help="Ask for one share more than the position holds: a decision the position no longer covers, so the "
+    help="Ask for more shares than any position can hold: a decision the position does not cover, so the "
     "Condition stops the workflow and nothing is broadcast.",
 )
 @click.option("--yes", is_flag=True, help="Skip the confirmation a mainnet redeem asks for.")
@@ -1300,7 +1300,7 @@ def exit_guard_run(
     import time
 
     from almanak_keeperhub.exit_workflow import guard_outcome, state_path
-    from almanak_keeperhub.guarded_exit import current_shares
+    from almanak_keeperhub.guarded_exit import BEYOND_ANY_BALANCE, current_shares
     from almanak_keeperhub.keeper import run_now
 
     state = _read_exit_guard_state(Path(working_dir))
@@ -1311,7 +1311,7 @@ def exit_guard_run(
         client = _keeper_client()
         try:
             held = await current_shares(targets.rpc, targets.vault, wallet)
-            shares = held + 1 if stale else held if expect_shares is None else expect_shares
+            shares = BEYOND_ANY_BALANCE if stale else held if expect_shares is None else expect_shares
             click.echo(f"vault {targets.vault} on {targets.chain}: {held} shares held by {wallet}; asking for {shares}")
             if shares <= 0:
                 click.echo("nothing to redeem")

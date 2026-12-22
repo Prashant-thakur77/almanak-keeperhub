@@ -8,19 +8,25 @@ fails, the answer is ``executed: false`` with the observed balance, and nothing 
 broadcast. The same request with a met guard is what ``almanak-keeperhub exit`` does.
 """
 
+import time
+
 from common import _TARGETS as targets
 from common import Stack, banner, record, run
 
-from almanak_keeperhub.guarded_exit import GuardedExit, current_shares, run_guarded_exit
+from almanak_keeperhub.guarded_exit import BEYOND_ANY_BALANCE, GuardedExit, current_shares, run_guarded_exit
 
 
 async def main() -> None:
     async with Stack() as stack:
         held = await current_shares(targets.rpc, targets.vault, stack.address)
-        stale = max(held + 1, 1)  # one share more than the position holds: a decision the chain has outrun
+        stale = BEYOND_ANY_BALANCE  # whatever is deposited before KeeperHub's own check, it cannot be covered
         banner(f"exit {stale} shares while the wallet holds {held}: KeeperHub checks before it redeems")
         exit_ = GuardedExit(
-            vault=targets.vault, chain_id=targets.chain_id, wallet=stack.address, shares=stale, work_id=f"demo-{stale}"
+            vault=targets.vault,
+            chain_id=targets.chain_id,
+            wallet=stack.address,
+            shares=stale,
+            work_id=f"demo-{int(time.time())}",
         )
         outcome = await run_guarded_exit(stack.client, exit_, receipts=stack.submitter._receipts)
         if outcome.executed:

@@ -175,7 +175,7 @@ class StrategyTools:
         return await self._cli(["exit-guard", "run", "-d", str(self.strategy_dir), "--chain", self.chain, "--yes"])
 
     async def guard_stale(self) -> dict[str, Any]:
-        """Send the workflow a decision one share above the position. The Condition stops it and nothing
+        """Send the workflow a decision no position can cover. The Condition stops it and nothing
         is broadcast, so this runs on the read-only server too."""
         return await self._cli(["exit-guard", "run", "-d", str(self.strategy_dir), "--chain", self.chain, "--stale"])
 
@@ -289,7 +289,7 @@ def build_server(tools: StrategyTools):
 
     @server.tool()
     async def guard_stale() -> dict[str, Any]:
-        """Run the guarded-exit WORKFLOW with a stale decision (one share more than the position holds):
+        """Run the guarded-exit WORKFLOW with a decision larger than any position:
         KeeperHub's engine reads the shares, the Condition node stops it, nothing is broadcast."""
         return await tools.guard_stale()
 
