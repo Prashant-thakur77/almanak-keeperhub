@@ -93,7 +93,7 @@ echo "== doctor"
 almanak-keeperhub doctor --chain "$CHAIN"
 
 echo "== failure modes"
-( cd "$ROOT/demos/failure_modes" && for s in unknown_selector_refused revert_caught_by_dry_run cap_refused duplicate_blocked_by_idempotency crash_and_resume; do python "$s.py"; done )
+( cd "$ROOT/demos/failure_modes" && for s in unknown_selector_refused revert_caught_by_dry_run cap_refused duplicate_blocked_by_idempotency crash_and_resume; do python -m "almanak_keeperhub.failure_demos.$s"; done )
 
 echo "== verify: KeeperHub's verdict plus on-chain evidence for the last recorded hash"
 LAST_HASH=$(python -c "import json,os; d=[e for e in json.load(open(os.environ['ALMANAK_KEEPERHUB_RECEIPTS'])) if e.get('type')!='simulation']; print(d[-1]['tx_hash'])")
@@ -129,7 +129,7 @@ echo "== api features: what this KeeperHub accepts (the stand-in answers like pr
 if [ "$MODE" = "--testnet" ] && [ "${KEEPERHUB_FAKE_API:-current}" = "current" ]; then
   echo "== guarded exit: KeeperHub re-reads the position, redeems it, then refuses the same decision replayed stale"
   ( cd "$STRATEGY_DIR" && almanak-keeperhub exit --simulate --chain "$CHAIN" && almanak-keeperhub exit --chain "$CHAIN" )
-  ( cd "$ROOT/demos/failure_modes" && python stale_exit_not_executed.py )
+  ( cd "$ROOT/demos/failure_modes" && python -m almanak_keeperhub.failure_demos.stale_exit_not_executed )
   echo "== and back in: one more tick so the final balances read as before"
   ( cd "$STRATEGY_DIR" && tick "KeeperHub simulate|Status:|^  [a-z]+ ->" )
 fi

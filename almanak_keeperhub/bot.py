@@ -24,6 +24,7 @@ from typing import Any
 import httpx
 
 from almanak_keeperhub.console.server import build_state, keeper_state, verify_reference
+from almanak_keeperhub.failure_demos import DEMOS, run_demo
 from almanak_keeperhub.notify import CHAT_ENV, TOKEN_ENV
 
 logger = logging.getLogger(__name__)
@@ -71,15 +72,6 @@ MAIN_KEYBOARD = [
     [("Workflow guard", "/guard"), ("Stale decision", "/guard stale"), ("Keeper", "/keeper")],
 ]
 CONFIRM_KEYBOARD = [[("Confirm", "/confirm"), ("Cancel", "/cancel")]]
-DEMOS = {
-    "revert": "revert_caught_by_dry_run",
-    "cap": "cap_refused",
-    "duplicate": "duplicate_blocked_by_idempotency",
-    "crash": "crash_and_resume",
-    "selector": "unknown_selector_refused",
-    "rpc": "rpc_outage",
-    "stale": "stale_exit_not_executed",
-}
 SUMMARY_MARKERS = (
     "Status:",
     "KeeperHub simulate",
@@ -504,27 +496,11 @@ class OperatorBot:
             self._busy = None
 
     async def _demo(self, args: list[str]) -> str:
-        name = DEMOS.get((args[0] if args else "").lower())
-        if not name:
+        name = (args[0] if args else "").lower()
+        if name not in DEMOS:
             return "Usage: /demo <" + "|".join(DEMOS) + ">"
-        script = self._strategy_dir.parent / "failure_modes" / f"{name}.py"
-        cwd = script.parent
-        env = os.environ | {"ALMANAK_KEEPERHUB_CHAIN": self._chain}
-
-        def run_demo(_args: list[str]) -> tuple[str, int]:
-            proc = subprocess.run(
-                [sys.executable, str(script)],
-                capture_output=True,
-                text=True,
-                cwd=cwd,
-                env=env,
-                check=False,
-                timeout=900,
-            )  # noqa: S603
-            return (proc.stdout + proc.stderr, proc.returncode)
-
-        output, code = await asyncio.to_thread(run_demo, [])
-        return f"<b>demo {_h(name)}</b>: {'ok' if code == 0 else 'exit ' + str(code)}\n{_h(_summarise(output))}"
+        output, code = await asyncio.to_thread(run_demo, name, chain=self._chain, strategy_dir=self._strategy_dir)
+        return f"<b>demo {_h(DEMOS[name])}</b>: {'ok' if code == 0 else 'exit ' + str(code)}\n{_h(_summarise(output))}"
 
     async def _run_cli(self, args: list[str], label: str) -> str:
         output, code = await asyncio.to_thread(self._runner, args)

@@ -33,11 +33,15 @@ expect() {  # expect <exit code> <text in the output> <command...>
 
 expect 0 "version" "$CLI" --version
 expect 0 "exit-guard" "$CLI" --help
-for command in run ax exit verify console bot mcp doctor; do
+for command in run ax exit demo verify console bot mcp doctor; do
   expect 0 "Usage:" "$CLI" "$command" --help
 done
 expect 1 "KEEPERHUB_API_KEY  : MISSING" "$CLI" doctor --chain base_sepolia
 expect 1 "almanak-keeperhub[mcp]" "$CLI" mcp
 expect 0 "backend installed" "$WORK/venv/bin/python" -c \
   "from almanak_keeperhub import gateway; gateway.install(); print('backend installed')"
+expect 0 "7 demos" env KEEPERHUB_API_KEY=unused "$WORK/venv/bin/python" -c "import importlib
+from almanak_keeperhub.failure_demos import DEMOS
+for name in DEMOS.values(): importlib.import_module(f'almanak_keeperhub.failure_demos.{name}')
+print(len(DEMOS), 'demos')"
 "$WORK/venv/bin/pip" list 2>/dev/null | grep -E "^almanak"

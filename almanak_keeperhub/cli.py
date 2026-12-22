@@ -29,6 +29,7 @@ from eth_utils import is_hex_address, to_checksum_address
 from almanak_keeperhub import __version__
 from almanak_keeperhub.calldata import SelectorIndex
 from almanak_keeperhub.client import DEFAULT_BASE_URL, KeeperHubClient
+from almanak_keeperhub.failure_demos import DEMOS, DRY_RUN_ONLY, run_demo
 from almanak_keeperhub.receipts import DEFAULT_FILENAME, ReceiptLog
 from almanak_keeperhub.wallets import KIND
 
@@ -518,6 +519,24 @@ def guarded_exit(
             await client.aclose()
 
     sys.exit(asyncio.run(run()))
+
+
+@main.command()
+@click.argument("name", type=click.Choice(list(DEMOS)))
+@click.option("--chain", "chain_name", default="base_sepolia", show_default=True, help="base_sepolia or base.")
+@click.option("-d", "--working-dir", default=".", show_default=True, help="Strategy directory; the demo logs below it.")
+@click.option("--yes", is_flag=True, help="Skip the confirmation a mainnet asks for.")
+def demo(name: str, chain_name: str, working_dir: str, yes: bool) -> None:
+    """Cause one failure on purpose and see what happens. Only `revert` is a pure dry run."""
+    from almanak_keeperhub.demo_targets import normalise_chain
+
+    if not os.environ.get("KEEPERHUB_API_KEY"):
+        raise click.ClickException("KEEPERHUB_API_KEY is not set")
+    chain = normalise_chain(chain_name)
+    if chain != "base_sepolia" and name not in DRY_RUN_ONLY and not yes:
+        click.confirm("this demo submits a transaction on a mainnet. Go on?", abort=True)
+    _, code = run_demo(name, chain=chain, strategy_dir=Path(working_dir), capture=False)
+    sys.exit(code)
 
 
 def _receipt_log(working_dir: str) -> ReceiptLog:

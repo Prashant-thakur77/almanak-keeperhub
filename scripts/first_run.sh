@@ -16,6 +16,7 @@ fi
 export RPC_URL_BASE="${RPC_URL_BASE:-${ALMANAK_BASE_RPC_URL:-https://mainnet.base.org}}"
 export ALMANAK_BASE_RPC_URL="${ALMANAK_BASE_RPC_URL:-$RPC_URL_BASE}"
 export BASE_RPC_URL="${BASE_RPC_URL:-$RPC_URL_BASE}"
+export ALMANAK_KEEPERHUB_DEMO_RECEIPTS="$ROOT/docs/receipts.json"
 STRATEGY="$ROOT/demos/metamorpho_base_yield"
 
 step() { echo; echo "================ $1"; echo; }
@@ -43,7 +44,7 @@ fi
 
 step "5/7 failure modes (each script explains what it proves)"
 ( cd "$ROOT/demos/failure_modes" && for s in unknown_selector_refused revert_caught_by_dry_run cap_refused duplicate_blocked_by_idempotency rpc_outage crash_and_resume stale_exit_not_executed; do
-    echo "--- $s"; python "$s.py" || echo "!!! $s failed; read the output above"
+    echo "--- $s"; python -m "almanak_keeperhub.failure_demos.$s" || echo "!!! $s failed; read the output above"
   done )
 echo
 echo "demo receipts: $ROOT/docs/receipts.json"

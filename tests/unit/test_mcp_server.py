@@ -149,7 +149,7 @@ async def test_a_read_only_server_runs_no_demo_that_submits(strategy_dir: Path, 
     ran: list[tuple[str, str]] = []
 
     def fake_run(argv, **kwargs):
-        ran.append((Path(argv[1]).stem, kwargs["env"]["ALMANAK_KEEPERHUB_CHAIN"]))
+        ran.append((argv[2].rpartition(".")[2], kwargs["env"]["ALMANAK_KEEPERHUB_CHAIN"]))
         return subprocess.CompletedProcess(argv, 0, "ok", "")
 
     monkeypatch.delenv("ALMANAK_KEEPERHUB_CHAIN", raising=False)

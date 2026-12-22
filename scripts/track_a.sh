@@ -16,6 +16,7 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 export ALMANAK_BASE_SEPOLIA_RPC_URL="${ALMANAK_BASE_SEPOLIA_RPC_URL:-https://sepolia.base.org}"
 export RPC_URL_BASE="${RPC_URL_BASE:-$ALMANAK_BASE_SEPOLIA_RPC_URL}"
 export ALMANAK_KEEPERHUB_CHAIN=base_sepolia
+export ALMANAK_KEEPERHUB_DEMO_RECEIPTS="$ROOT/docs/receipts.json"
 RPC="$ALMANAK_BASE_SEPOLIA_RPC_URL"
 USDC=0x036CbD53842c5426634e7929541eC2318f3dCF7e
 STRATEGY="$ROOT/demos/metamorpho_base_sepolia"
@@ -86,7 +87,7 @@ cd "$ROOT"
 
 step "7/8 failure modes, benchmark, API notes"
 ( cd demos/failure_modes && for s in unknown_selector_refused revert_caught_by_dry_run cap_refused duplicate_blocked_by_idempotency rpc_outage crash_and_resume; do
-    echo "--- $s"; python "$s.py" || echo "!!! $s failed; read the output above"
+    echo "--- $s"; python -m "almanak_keeperhub.failure_demos.$s" || echo "!!! $s failed; read the output above"
   done )
 python scripts/benchmark.py --refusals "${BENCH_REFUSALS:-20}" --simulations "${BENCH_SIMULATIONS:-10}" --executions "${BENCH_EXECUTIONS:-5}"
 python scripts/verify_api_notes.py | tee docs/api-notes-verified.md

@@ -9,7 +9,8 @@ is guessed and nothing is broadcast.
 """
 
 from almanak.framework.execution.interfaces import SigningError, SubmissionError
-from common import CHAIN_NAME, VAULT_BASE, Stack, banner, record, run, tx
+
+from almanak_keeperhub.failure_demos.common import CHAIN_NAME, VAULT_BASE, Stack, banner, record, run, tx
 
 
 async def main() -> None:
@@ -39,4 +40,5 @@ async def main() -> None:
         record("unknown_selector_refused", selector="0xdeadbeef", broadcast=False, refused_by=where)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

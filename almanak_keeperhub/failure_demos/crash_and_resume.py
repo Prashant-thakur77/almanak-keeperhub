@@ -18,7 +18,17 @@ import subprocess
 import sys
 import time
 
-from common import CHAIN_NAME, USDC_BASE, VAULT_BASE, Stack, banner, calldata, record, run, tx
+from almanak_keeperhub.failure_demos.common import (
+    CHAIN_NAME,
+    USDC_BASE,
+    VAULT_BASE,
+    Stack,
+    banner,
+    calldata,
+    record,
+    run,
+    tx,
+)
 
 APPROVE = calldata("approve(address,uint256)", ["address", "uint256"], [VAULT_BASE, 3])
 
@@ -35,7 +45,11 @@ async def main() -> None:
     os.environ.setdefault("ALMANAK_KEEPERHUB_IDEMPOTENCY_SALT", f"demo-{int(time.time())}")
     banner("phase 1: broadcast an approve in a child process, then die before settlement")
     child = subprocess.run(  # noqa: ASYNC221 - the blocking child IS the demo: a process that dies mid-flight
-        [sys.executable, __file__, "--phase", "broadcast"], capture_output=True, text=True, env=os.environ, check=False
+        [sys.executable, "-m", "almanak_keeperhub.failure_demos.crash_and_resume", "--phase", "broadcast"],
+        capture_output=True,
+        text=True,
+        env=os.environ,
+        check=False,
     )
     line = next((ln for ln in child.stdout.splitlines() if ln.startswith("BROADCAST ")), None)
     if line is None:

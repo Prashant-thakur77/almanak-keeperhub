@@ -10,9 +10,8 @@ broadcast. The same request with a met guard is what ``almanak-keeperhub exit`` 
 
 import time
 
-from common import _TARGETS as targets
-from common import Stack, banner, record, run
-
+from almanak_keeperhub.failure_demos.common import _TARGETS as targets
+from almanak_keeperhub.failure_demos.common import Stack, banner, record, run
 from almanak_keeperhub.guarded_exit import BEYOND_ANY_BALANCE, GuardedExit, current_shares, run_guarded_exit
 
 
@@ -42,4 +41,5 @@ async def main() -> None:
     print("\nthe decision was stale; KeeperHub noticed at execution time, and no transaction was sent.")
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())
