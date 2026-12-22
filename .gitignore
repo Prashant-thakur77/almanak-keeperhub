@@ -15,6 +15,7 @@ demos/**/*.log
 demos/**/.almanak_lock*
 /keeperhub-receipts.json
 *.lock
+*-unanswered.json
 out/
 cache/
 contracts/cache/

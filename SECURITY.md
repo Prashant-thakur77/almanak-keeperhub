@@ -53,9 +53,17 @@ broadcast were settled by a fresh process from the receipts log and their retrie
 (`docs/benchmark.md`). A key reused with a different body is a `409 idempotency_conflict` and the
 submitter never retries it.
 
-The residual risk, stated in the README: a strategy that crashes before persisting its state and
-decides again produces a new intent id, which is new work by construction. Neither KeeperHub nor
-this package can tell that apart from a genuinely new decision.
+A strategy that restarts and decides again gets a new intent id, so the key alone cannot connect the
+new decision to a send whose answer was lost. Every write is therefore saved to
+`keeperhub-receipts-unanswered.json` before the request leaves and removed once the answer is saved.
+While one is left, `run` stops before the strategy decides and the submitter refuses different work,
+until `almanak-keeperhub recover` settles it. A test kills a real process between the request and the
+answer and checks that exactly one transaction exists.
+
+What remains: the file is per strategy directory, so two directories that use one wallet do not see
+each other's open sends. An unanswered deposit does not hold up `exit`, on purpose. `exit-guard run`
+is a KeeperHub workflow run and is not covered; its Condition node checks the balance before the
+redeem. `recover --discard` trusts the person who checked KeeperHub's run history.
 
 ## What a stolen API key can do
 

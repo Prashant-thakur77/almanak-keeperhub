@@ -44,6 +44,24 @@ Almanak's agent CLI works the same way:
 almanak-keeperhub ax --chain base swap USDC WETH 1 --dry-run
 ```
 
+## After a crash
+
+If the process dies or loses its connection right after a send, nobody knows whether KeeperHub got the request. The
+package saved the work before sending it, so the next `run` stops and says so instead of sending something new.
+
+```bash
+almanak-keeperhub recover             # shows what is open, and settles what KeeperHub can answer; sends nothing
+almanak-keeperhub recover --finish    # asks again under the first key
+almanak-keeperhub recover --discard   # forgets it, after you checked KeeperHub's run history
+```
+
+`--finish` never does the work twice. If KeeperHub had the request, it returns the first result. If the request was
+lost, KeeperHub does the work now, so use it only if you still want that decision carried out. It asks first on a
+mainnet, and stops working after 23 hours, because KeeperHub forgets a key after 24.
+
+Almanak has no record of a transaction settled this way. Check your position, and start the next run with `--fresh` if
+it changed.
+
 ## Exits
 
 A decision to exit can be out of date by the time it is carried out: something else already redeemed, or a deposit
