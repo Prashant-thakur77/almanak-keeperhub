@@ -1,9 +1,7 @@
 name: proof
-# A real strategy tick through KeeperHub on Base Sepolia, four times a day, with the
-# console republished from the result. Every execution it adds was made by this runner.
+# A strategy tick through KeeperHub on Base Sepolia, with the console republished from the
+# result. Started by hand only: every run sends real testnet transactions and commits to docs/.
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       tick:
