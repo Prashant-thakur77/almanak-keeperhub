@@ -27,7 +27,7 @@ Run on 15 September 2026 by [`scripts/benchmark.py`](../scripts/benchmark.py). F
 | Time from sending to verified receipt | median 7.82 s, 95th percentile 11.99 s |
 | Dry run time | median 1.18 s, 95th percentile 1.73 s |
 | Retries of finished work | 50 of 50 returned the first result, 0 sent twice |
-| Processes killed right after sending | 10 of 10 settled by a new process, 0 sent again |
+| Processes killed right after sending, once the answer was recorded | 10 of 10 settled by a new process, 0 sent again |
 
 ## Transactions
 

@@ -91,8 +91,8 @@ decides what to do    dry run, retry key,    signs in its enclave,
 3. **Receipt.** The package waits for KeeperHub's verified receipt and gives it to Almanak in Almanak's own format, so
    position tracking keeps working.
 
-Every execution is written to `keeperhub-receipts.json` in the strategy's directory. If the process dies after
-sending, the next one reads that file and picks up the same execution.
+Every execution is written to `keeperhub-receipts.json` in the strategy's directory as soon as KeeperHub answers. If
+the process dies after that, the next one reads the file and picks up the same execution.
 
 There is more around that core:
 
@@ -113,8 +113,9 @@ and what a stolen API key can and cannot do.
 
 - **Almanak 3.x does not work.** It removed the interfaces this package uses. The package pins `almanak<3`.
 - **No mainnet run yet.** Every recorded run through the hosted KeeperHub was on Base Sepolia. Start small.
-- **Retry protection lasts 24 hours**, the time KeeperHub remembers a key. It covers retries of one decision. If a
-  strategy crashes before saving its state and then decides again, that is new work and will be sent.
+- **Retry protection lasts 24 hours**, the time KeeperHub remembers a key, and covers retries of one decision. If the
+  process dies before KeeperHub's answer is written down, and the strategy then decides again, that counts as new work
+  and is sent. Check KeeperHub's run history after a crash.
 - **A bundle is not atomic.** Its transactions are sent one by one, each after the last is confirmed, so an approve
   can land and the deposit after it fail.
 - **Exits are checked differently.** `exit` and `exit-guard` compare your balance at the moment of sending instead of
