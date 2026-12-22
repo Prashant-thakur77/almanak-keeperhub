@@ -52,7 +52,7 @@ sessions over the MCP server are in [`agent-session.md`](agent-session.md).
 
 | Layer | What it checks | Count |
 |---|---|---|
-| Unit | API shapes, decoding, retry keys, crash recovery, exits, packaging, the bot, the console and the MCP server. One kills a real process in the middle of a send and counts the transactions | 220 |
+| Unit | API shapes, decoding, retry keys, crash recovery, exits, packaging, the bot, the console and the MCP server. One kills a real process in the middle of a send and counts the transactions | 222 |
 | Property | All 339 known function signatures decode without loss under random arguments; bad calldata is refused; a key depends on the work and not on the attempt | 404 |
 | Live | The documented API behaviour, against the real KeeperHub. Sends testnet transactions, so it only runs when asked. Last run 23 September 2026: [11 passed](conformance.json) | 11 |
 | Fresh install | The built wheel in an empty environment, on the oldest and newest supported Almanak | 2 |

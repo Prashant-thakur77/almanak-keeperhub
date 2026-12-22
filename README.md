@@ -12,7 +12,7 @@ Run Almanak DeFi strategies through KeeperHub, with no private key on your machi
 - **Checked first:** each strategy transaction is dry-run before it is sent.
 - **No double sends:** a retry within 24 hours reuses the same key, so finished work is not sent again.
 - **Survives crashes:** work is saved before it is sent. If the answer is lost, nothing new goes out until you settle it.
-- **Tested:** 624 unit and property tests, including one that kills a real process in the middle of a send.
+- **Tested:** 626 unit and property tests, including one that kills a real process in the middle of a send.
 
 Building it also led to 7 merged pull requests in KeeperHub.
 
@@ -145,12 +145,11 @@ a [demo video](https://youtu.be/wdZJTSivzRI).
 
 ## Maintenance and how Codex would help
 
-I maintain this project alone: code, reviews, releases, docs and issues. Adoption is still early, but the stakes are not
-small. This code moves real money, it sits between two projects that change often, and nobody else reviews my changes.
+I maintain this project alone: code, tests, releases, docs and issues. Adoption is still early, but the stakes are not
+small. This code can move real money, it sits between two projects that change often, and nobody else reviews my changes.
 
-It matters beyond this repository because the usual way to run a trading bot is to leave a private key on a server. This
-package removes the key and keeps the strategy unchanged. What I needed for it and KeeperHub lacked, I built there: 7
-merged pull requests that every KeeperHub user has now.
+The usual way to run a trading bot is to leave a private key on a server. This package takes the key off the machine and
+keeps the strategy as it is. Along the way, 7 of my pull requests were merged into KeeperHub itself.
 
 Where Codex would help, with the work that is waiting:
 
