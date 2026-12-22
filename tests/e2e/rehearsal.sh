@@ -31,6 +31,20 @@ WORK="$(mktemp -d)"
 cleanup() { kill "${ANVIL_PID:-}" "${FAKE_PID:-}" 2>/dev/null || true; }
 trap cleanup EXIT
 
+# One tick of the demo strategy, printing the lines that match $1. The free price feed limits requests, and
+# without a USDC price the strategy holds; wait that out instead of reporting it as a failure.
+tick() {
+  local show="$1" log="$WORK/tick.log"
+  shift
+  for attempt in 1 2 3; do
+    almanak-keeperhub run --once --fresh "$@" -c "$STRATEGY_CONFIG" >"$log" 2>&1 || true
+    if [ "$attempt" = 3 ] || ! grep -q "All data sources failed for USDC/USD" "$log" || ! grep -q "Status: HOLD" "$log"; then break; fi
+    echo "   no USDC price (rate limited); trying again in 60s"
+    sleep 60
+  done
+  grep -E "$show" "$log"
+}
+
 echo "== starting anvil fork ($CHAIN, chain id $CHAIN_ID)"
 "${ANVIL_BIN:-anvil}" --fork-url "$FORK_URL" --port "$ANVIL_PORT" --chain-id "$CHAIN_ID" --retries 12 --fork-retry-backoff 2000 --silent &
 ANVIL_PID=$!
@@ -86,10 +100,10 @@ LAST_HASH=$(python -c "import json,os; d=[e for e in json.load(open(os.environ['
 ( cd "$ROOT" && almanak-keeperhub verify "$LAST_HASH" --chain "$CHAIN" )
 
 echo "== simulate-only: KeeperHub dry-runs the compiled bundle, nothing broadcast"
-( cd "$STRATEGY_DIR" && almanak-keeperhub run --once --fresh --simulate-only -c "$STRATEGY_CONFIG" 2>&1 | grep -E "KeeperHub simulate|Status:|dry runs this run|executions this run" )
+( cd "$STRATEGY_DIR" && tick "KeeperHub simulate|Status:|dry runs this run|executions this run" --simulate-only )
 
 echo "== unmodified almanak demo strategy, executed through the backend"
-( cd "$STRATEGY_DIR" && almanak-keeperhub run --once --fresh -c "$STRATEGY_CONFIG" 2>&1 | grep -E "KeeperHub simulate|KeeperHub execution|Status:|Gas estimate tx|^  [a-z]+ ->" )
+( cd "$STRATEGY_DIR" && tick "KeeperHub simulate|KeeperHub execution|Status:|Gas estimate tx|^  [a-z]+ ->" )
 
 echo "== keeper: the scheduled compounder workflow, created in KeeperHub and enabled"
 ( cd "$STRATEGY_DIR" && almanak-keeperhub keeper deploy --vault "$VAULT" --token "$USDC" --symbol USDC && almanak-keeperhub keeper enable && almanak-keeperhub keeper status )
@@ -117,7 +131,7 @@ if [ "$MODE" = "--testnet" ] && [ "${KEEPERHUB_FAKE_API:-current}" = "current" ]
   ( cd "$STRATEGY_DIR" && almanak-keeperhub exit --simulate --chain "$CHAIN" && almanak-keeperhub exit --chain "$CHAIN" )
   ( cd "$ROOT/demos/failure_modes" && python stale_exit_not_executed.py )
   echo "== and back in: one more tick so the final balances read as before"
-  ( cd "$STRATEGY_DIR" && almanak-keeperhub run --once --fresh -c "$STRATEGY_CONFIG" 2>&1 | grep -E "KeeperHub simulate|Status:|^  [a-z]+ ->" )
+  ( cd "$STRATEGY_DIR" && tick "KeeperHub simulate|Status:|^  [a-z]+ ->" )
 fi
 
 SHARES=$(cast call "$VAULT" "balanceOf(address)(uint256)" "$ORG" --rpc-url "$RPC" | cut -d' ' -f1)

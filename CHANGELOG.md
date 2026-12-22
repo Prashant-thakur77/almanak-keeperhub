@@ -1,27 +1,45 @@
 # Changelog
 
-All notable changes to `almanak-keeperhub`. Versions follow semver; the proof on the site is regenerated
-independently of releases, by the runner, every six hours.
+All notable changes to `almanak-keeperhub`. Versions follow semver.
 
-## Unreleased
+## 1.1.1 — 2026-12-22
+
+Fixes a fresh install, which crashed, guarded exits that could act on the wrong vault, and a read-only MCP server that
+could send transactions.
+
+Install:
+
+- Almanak is capped below 3. A fresh install picked up Almanak 3.x, which removed the modules this package
+  builds on (`almanak.gateway.services`, `almanak.core`), and crashed. 3.x is not supported yet.
+- `click` and `web3` are declared as dependencies. Both were imported but only arrived through Almanak.
+- `almanak-keeperhub mcp` without the `mcp` extra names the install command instead of printing a traceback.
+
+- The free Base Sepolia path works on Almanak 2.29, which refuses a vault that is not a Morpho one. The test vault
+  is accepted on Base Sepolia only; every other chain keeps Almanak's refusal.
+
+Guarded exits:
+
+- `exit` and `exit-guard show|deploy` use the vault in the strategy's `config.json`. They ignored it and could fall
+  back to a demo vault. The order is `--vault`, `ALMANAK_KEEPERHUB_VAULT`, then `config.json`; with none of them, or
+  with a config written for another chain, the command stops.
+- `exit` accepts `--vault`.
+- `exit-guard run` asks for confirmation on a mainnet, as `exit` already did. `--yes` skips it on both. The Telegram
+  bot and the MCP server pass `--yes` after their own confirmation, so an exit they start on a mainnet no longer
+  stops at a prompt nobody can answer.
+- `exit-guard run` refuses a `--chain` or `--vault` that differs from the one the workflow was deployed for.
+
+MCP server:
+
+- A server started without `--write` no longer runs the failure demos that submit a transaction. Only `revert`, a
+  dry run, is open to it. The demos also run on the server's chain; they defaulted to Base mainnet.
+
+Also in this release:
 
 - MCP: `guard_exit`, `guard_stale` and `guard_status`, the workflow guard for agents with the same confirm and
   `--write` split as the bot's `/guard` and `/guard stale`.
-- The front page and the console redesigned. Manrope with an Instrument Serif italic wordmark ("Almanak KeeperHub",
-  full-width in the footer), self-hosted; a near-black, mint and amber palette drawn from the project's own mark;
-  numbered section kickers; a dashed connector track with a marker that travels with the scroll (at 62% of the
-  viewport, eased), the hero's three buttons hanging off it as stops and a dot running down the hero's own track;
-  the three problems as a sticky stack of full-height two-tone
-  panels; the six steps with markers that fill as the marker passes; the Condition gate and the authority model as
-  connector diagrams; a live ring for the next runner tick; the lifecycle cards on a route; a merged / in review /
-  proposed bar over the upstream table; a full-screen numbered menu whose field takes the hovered item's colour;
-  a dark theme on both pages that follows the system and remembers; a dot cursor that inverts against its
-  surface. Every entrance is positional or masked; nothing fades. The same data bindings, one file, no build step.
+- Bot: the `/guard` reply's transaction link shows the hash alone.
+- The front page and the console are redesigned, with a dark theme.
 - `docs/roadmap.md`: what comes next, in order, and why.
-- Bot: the `/guard` reply's transaction link read `0xfed4…d=True`; the link text is the hash alone again.
-- Docs: PR #2450 (the acting wallet) was listed as merged; it is in review. The upstream counts on the README, the
-  site, the deck and the roadmap now read two merged and five in review.
-- The live strip's upstream figure read three merged, four in review; it reads two and five.
 
 ## 1.1.0 — 2026-09-23
 

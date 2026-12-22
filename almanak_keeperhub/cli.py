@@ -24,6 +24,7 @@ from typing import Any
 
 import click
 import httpx
+from eth_utils import is_hex_address, to_checksum_address
 
 from almanak_keeperhub import __version__
 from almanak_keeperhub.calldata import SelectorIndex
@@ -388,17 +389,63 @@ def _find_docs_dir() -> Path:
     return Path.cwd() / "docs"
 
 
+VAULT_HELP = "ERC-4626 vault address; defaults to ALMANAK_KEEPERHUB_VAULT, then config.json 'vault_address'."
+
+
+def _strategy_vault(working_dir: Path, chain: str, explicit: str | None) -> str:
+    """The vault an exit acts on: the option, the environment, then the strategy's own config.
+
+    There is no default. An exit moves funds, so it never picks a vault the user did not name.
+    """
+    from almanak_keeperhub.demo_targets import normalise_chain
+
+    path = working_dir / "config.json"
+    vault = explicit or os.environ.get("ALMANAK_KEEPERHUB_VAULT")
+    if not vault:
+        try:
+            config = json.loads(path.read_text())
+        except (OSError, ValueError):
+            config = {}
+        vault = str(config.get("vault_address") or "")
+        if not vault:
+            raise click.ClickException(f"no vault_address in {path}; pass --vault")
+        configured_chain = normalise_chain(str(config.get("chain") or chain))
+        if configured_chain != normalise_chain(chain):
+            raise click.ClickException(
+                f"{path} names a vault on {configured_chain}, not {chain}; pass --vault for {chain}"
+            )
+    if not is_hex_address(vault):
+        raise click.ClickException(f"{vault!r} is not a vault address; fix it or pass --vault")
+    return vault
+
+
+def _exit_targets(working_dir: str, chain_name: str | None, vault: str | None) -> Any:
+    from almanak_keeperhub.demo_targets import demo_targets
+
+    chain = chain_name or _chain_from_config(Path(working_dir), None) or "base"
+    os.environ["ALMANAK_KEEPERHUB_CHAIN"] = chain
+    return demo_targets(_strategy_vault(Path(working_dir), chain, vault))
+
+
+def _confirm_mainnet(chain_id: int) -> bool:
+    return chain_id == 84532 or click.confirm("redeem on a mainnet?")
+
+
 @main.command("exit")
 @click.option("--chain", "chain_name", default=None, help="Chain name; defaults to config.json 'chain'.")
 @click.option("-d", "--working-dir", default=".", show_default=True, help="Strategy directory (config.json, receipts).")
+@click.option("--vault", default=None, help=VAULT_HELP)
 @click.option("--simulate", is_flag=True, help="Dry-run the guarded exit; nothing is signed.")
+@click.option("--yes", is_flag=True, help="Skip the confirmation a mainnet redeem asks for.")
 @click.option(
     "--expect-shares",
     type=int,
     default=None,
     help="Redeem this many shares instead of the current balance; the guard then decides whether it still holds.",
 )
-def guarded_exit(chain_name: str | None, working_dir: str, simulate: bool, expect_shares: int | None) -> None:
+def guarded_exit(
+    chain_name: str | None, working_dir: str, vault: str | None, simulate: bool, yes: bool, expect_shares: int | None
+) -> None:
     """Redeem the vault position through KeeperHub's check-and-execute: KeeperHub re-reads the balance
     right before the write and only redeems if it still covers the request.
 
@@ -408,13 +455,10 @@ def guarded_exit(chain_name: str | None, working_dir: str, simulate: bool, expec
     """
     import time
 
-    from almanak_keeperhub.demo_targets import demo_targets
     from almanak_keeperhub.guarded_exit import GuardedExit, current_shares, describe, run_guarded_exit
     from almanak_keeperhub.receipts import ReceiptLog
 
-    chain = chain_name or _chain_from_config(Path(working_dir), None) or "base"
-    os.environ["ALMANAK_KEEPERHUB_CHAIN"] = chain
-    targets = demo_targets()
+    targets = _exit_targets(working_dir, chain_name, vault)
     api_key = os.environ.get("KEEPERHUB_API_KEY")
     if not api_key:
         raise click.ClickException("KEEPERHUB_API_KEY is not set")
@@ -429,7 +473,7 @@ def guarded_exit(chain_name: str | None, working_dir: str, simulate: bool, expec
             if shares <= 0:
                 click.echo("nothing to redeem")
                 return 0
-            if targets.chain_id != 84532 and not simulate and not click.confirm("redeem on a mainnet?"):
+            if not simulate and not yes and not _confirm_mainnet(targets.chain_id):
                 return 2
             started = time.perf_counter()
             exit_ = GuardedExit(
@@ -762,6 +806,8 @@ def mcp(working_dir: str, chain_name: str | None, allow_broadcast: bool) -> None
     almanak-keeperhub[mcp]`.
     """
     try:
+        import mcp.server.mcpserver  # noqa: F401 - optional, and mcp_server only needs it once it serves
+
         from almanak_keeperhub.mcp_server import serve
     except ModuleNotFoundError as exc:
         raise click.ClickException(
@@ -1008,13 +1054,13 @@ async def _report_balances(address: str, chain_name: str, chain_id: int) -> int:
         from web3 import AsyncHTTPProvider, AsyncWeb3
 
         web3 = AsyncWeb3(AsyncHTTPProvider(rpc_url))
-        checksum = web3.to_checksum_address(address)
+        checksum = to_checksum_address(address)
         native = await web3.eth.get_balance(checksum)
         line = f"balances           : native {native / 10**18:.6f}"
         usdc = USDC_BY_CHAIN_ID.get(chain_id)
         if usdc:
             erc20 = web3.eth.contract(
-                address=web3.to_checksum_address(usdc),
+                address=to_checksum_address(usdc),
                 abi=[
                     {
                         "type": "function",
@@ -1057,24 +1103,15 @@ def exit_guard() -> None:
     """
 
 
-def _exit_guard_targets(working_dir: str, chain_name: str | None, vault: str | None) -> tuple[Any, str]:
-    from almanak_keeperhub.demo_targets import demo_targets
-
-    chain = chain_name or _chain_from_config(Path(working_dir), None) or "base"
-    os.environ["ALMANAK_KEEPERHUB_CHAIN"] = chain
-    targets = demo_targets()
-    return targets, (vault or targets.vault)
-
-
-def _exit_guard_workflow(working_dir: str, chain_name: str | None, vault: str | None) -> tuple[dict, Any, str, str]:
+def _exit_guard_workflow(working_dir: str, chain_name: str | None, vault: str | None) -> tuple[dict, Any, str]:
     from almanak_keeperhub.exit_workflow import build_exit_guard_workflow
 
-    targets, vault_address = _exit_guard_targets(working_dir, chain_name, vault)
+    targets = _exit_targets(working_dir, chain_name, vault)
     wallet = os.environ.get("KEEPERHUB_WALLET_ADDRESS") or asyncio.run(
         _resolve_wallet(os.environ.get("KEEPERHUB_API_KEY", ""))
     )
-    workflow = build_exit_guard_workflow(vault=vault_address, chain_id=int(targets.chain_id), wallet=wallet)
-    return workflow, targets, vault_address, wallet
+    workflow = build_exit_guard_workflow(vault=targets.vault, chain_id=int(targets.chain_id), wallet=wallet)
+    return workflow, targets, wallet
 
 
 def _read_exit_guard_state(working_dir: Path) -> dict:
@@ -1089,10 +1126,22 @@ def _read_exit_guard_state(working_dir: Path) -> dict:
         ) from exc
 
 
+def _deployed_guard_targets(working_dir: str, state: dict, chain_name: str | None, vault: str | None) -> Any:
+    """The chain and vault the workflow was deployed for. It redeems from those whatever is asked here."""
+    from almanak_keeperhub.demo_targets import normalise_chain
+
+    chain, deployed = state.get("chain"), state.get("vault")
+    if chain and chain_name and normalise_chain(chain_name) != normalise_chain(chain):
+        raise click.ClickException(f"this workflow was deployed on {chain}; run `exit-guard deploy` for {chain_name}")
+    if deployed and vault and vault.lower() != deployed.lower():
+        raise click.ClickException(f"this workflow was deployed for {deployed}; run `exit-guard deploy` for {vault}")
+    return _exit_targets(working_dir, chain or chain_name, deployed or vault)
+
+
 EXIT_GUARD_OPTIONS = [
     click.option("--working-dir", "-d", default=".", help="Strategy directory (config.json, receipts)."),
     click.option("--chain", "chain_name", default=None, help="Chain name; defaults to config.json 'chain'."),
-    click.option("--vault", default=None, help="ERC-4626 vault address (default: the demo vault for the chain)."),
+    click.option("--vault", default=None, help=VAULT_HELP),
 ]
 
 
@@ -1106,7 +1155,7 @@ def _with_exit_guard_options(fn):
 @_with_exit_guard_options
 def exit_guard_show(working_dir: str, chain_name: str | None, vault: str | None) -> None:
     """Print the workflow JSON that would be deployed."""
-    workflow, _targets, _vault, _wallet = _exit_guard_workflow(working_dir, chain_name, vault)
+    workflow, _targets, _wallet = _exit_guard_workflow(working_dir, chain_name, vault)
     click.echo(json.dumps(workflow, indent=2))
 
 
@@ -1120,7 +1169,7 @@ def exit_guard_deploy(working_dir: str, chain_name: str | None, vault: str | Non
     from almanak_keeperhub.exit_workflow import state_path
     from almanak_keeperhub.keeper import deploy, validate_remote
 
-    workflow, targets, vault_address, wallet = _exit_guard_workflow(working_dir, chain_name, vault)
+    workflow, targets, wallet = _exit_guard_workflow(working_dir, chain_name, vault)
 
     async def go() -> dict:
         client = _keeper_client()
@@ -1145,7 +1194,7 @@ def exit_guard_deploy(working_dir: str, chain_name: str | None, vault: str | Non
         json.dumps(
             {
                 **result,
-                "vault": vault_address,
+                "vault": targets.vault,
                 "wallet": wallet,
                 "chain": targets.chain,
                 "chain_id": int(targets.chain_id),
@@ -1180,8 +1229,9 @@ def exit_guard_deploy(working_dir: str, chain_name: str | None, vault: str | Non
     help="Ask for one share more than the position holds: a decision the position no longer covers, so the "
     "Condition stops the workflow and nothing is broadcast.",
 )
+@click.option("--yes", is_flag=True, help="Skip the confirmation a mainnet redeem asks for.")
 def exit_guard_run(
-    working_dir: str, chain_name: str | None, vault: str | None, expect_shares: int | None, stale: bool
+    working_dir: str, chain_name: str | None, vault: str | None, expect_shares: int | None, stale: bool, yes: bool
 ) -> None:
     """Trigger the workflow with an exit decision and follow it: KeeperHub reads the shares, the
     Condition compares, the redeem runs only if the position still covers the decision."""
@@ -1192,18 +1242,20 @@ def exit_guard_run(
     from almanak_keeperhub.keeper import run_now
 
     state = _read_exit_guard_state(Path(working_dir))
-    targets, vault_address = _exit_guard_targets(working_dir, chain_name, vault or state.get("vault"))
+    targets = _deployed_guard_targets(working_dir, state, chain_name, vault)
     wallet = str(state.get("wallet") or os.environ.get("KEEPERHUB_WALLET_ADDRESS") or "")
 
     async def go() -> dict:
         client = _keeper_client()
         try:
-            held = await current_shares(targets.rpc, vault_address, wallet)
+            held = await current_shares(targets.rpc, targets.vault, wallet)
             shares = held + 1 if stale else held if expect_shares is None else expect_shares
-            click.echo(f"vault {vault_address} on {targets.chain}: {held} shares held by {wallet}; asking for {shares}")
+            click.echo(f"vault {targets.vault} on {targets.chain}: {held} shares held by {wallet}; asking for {shares}")
             if shares <= 0:
                 click.echo("nothing to redeem")
                 return {"skipped": True}
+            if not stale and not yes and not _confirm_mainnet(targets.chain_id):
+                return {"declined": True}
             started = time.perf_counter()
             result = await run_now(client, state["workflow_id"], input={"shares": str(shares)})
             outcome = guard_outcome(result)
@@ -1218,6 +1270,8 @@ def exit_guard_run(
     outcome = asyncio.run(go())
     if outcome.get("skipped"):
         return
+    if outcome.get("declined"):
+        sys.exit(2)
     click.echo(f"{'executed':<18}: {outcome['executed']}")
     click.echo(f"{'guard':<18}: vault shares held gte {outcome['shares']}  (Condition node, KeeperHub's engine)")
     click.echo(f"{'observed':<18}: {outcome['held']}")

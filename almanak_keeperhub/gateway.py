@@ -8,7 +8,7 @@ interfaces when the resolved wallet is a KeeperHub wallet.
 
 ``install()`` points ``almanak.gateway.server`` at this subclass so the managed
 gateway that ``almanak strat run`` starts in-process uses it. The same three
-lines are the proposed upstream change (patches/almanak-keeperhub-backend.diff).
+lines are the proposed upstream change (patches/almanak-execution-backend.diff).
 """
 
 from __future__ import annotations

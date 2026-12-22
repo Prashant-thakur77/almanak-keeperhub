@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from almanak.core.chains import ChainRegistry
 
 from almanak_keeperhub.testnet import BASE_SEPOLIA_CHAIN_ID, BASE_SEPOLIA_USDC, register_testnets
@@ -47,6 +48,24 @@ def test_metamorpho_connector_accepts_base_sepolia() -> None:
     register_testnets()
     assert "base_sepolia" in sdk.SUPPORTED_CHAINS
     assert "base_sepolia" in (supported_vault_chains("metamorpho") or set())
+
+
+def test_only_base_sepolia_accepts_a_vault_that_is_not_morpho(monkeypatch) -> None:
+    from almanak.connectors.morpho_vault import sdk
+
+    register_testnets()
+    if not hasattr(sdk.MetaMorphoSDK, "detect_vault_version"):
+        pytest.skip("this Almanak does not fingerprint vaults")
+    monkeypatch.setattr(sdk.MetaMorphoSDK, "_try_eth_call", lambda *args, **kwargs: None)  # answers neither probe
+
+    def detect(chain: str) -> str:
+        reader = sdk.MetaMorphoSDK.__new__(sdk.MetaMorphoSDK)
+        reader._chain, reader._version_cache = chain, {}
+        return reader.detect_vault_version("0x" + "ab" * 20)
+
+    assert detect("base_sepolia") == sdk.VAULT_VERSION_V1
+    with pytest.raises(sdk.UnsupportedVaultError):
+        detect("base")
 
 
 def test_demo_targets_switch_with_the_chain_env(monkeypatch) -> None:
