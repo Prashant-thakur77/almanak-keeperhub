@@ -829,7 +829,7 @@ almanak-keeperhub api-features --chain base_sepolia
     rows.push(["Executions on this site, all verified", `<b>${s.executions}</b> (${s.verified} verified, ${s.failed} failed)`]);
     rows.push(["Private keys on the machine", "0"]);
     rows.push(["Strategy code changed", "1 line (the chain list)"]);
-    rows.push(["Tests", "590 unit and property, 11 live against production, a fork rehearsal against both API generations"]);
+    rows.push(["Tests", "624 unit and property, 11 live against production, a fork rehearsal against both API generations"]);
     rows.push(["Features contributed upstream to KeeperHub", "4 issues filed, 4 accepted; 7 pull requests, <b>all merged</b>, 3 of them on maintainer-filed issues"]);
     $("results").querySelector("tbody").innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
   }

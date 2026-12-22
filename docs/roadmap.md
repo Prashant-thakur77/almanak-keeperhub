@@ -14,10 +14,8 @@ through it on a mainnet yet.
 
 | Item | Why | What it takes |
 |---|---|---|
-| Almanak 3.x | 3.x removed the interfaces this package is built on, and new Almanak users start there. | 3.x plugins may only sign. KeeperHub has no endpoint that signs a general EVM transaction and returns it unsent, so this starts with a request to KeeperHub. |
+| Almanak 3.x | 3.x removed the interfaces this package is built on, and new Almanak users start there. | 3.x plugins may only sign. KeeperHub has no endpoint that signs a general EVM transaction and returns it unsent, so this waits for [KeeperHub#3052](https://github.com/KeeperHub/keeperhub/issues/3052). |
 | A mainnet run | The code path is the same, but nobody should have to take that on trust. | A funded organization wallet, one deposit and exit with a small amount on Base, and the receipts published. |
-| Exits on every chain KeeperHub supports | `exit` and `exit-guard` know Base and Base Sepolia only. | Take the chain id, RPC and explorer from Almanak's chain registry instead of a fixed table. |
-| Failure demos in the package | `/demo` on the bot and `run_failure_demo` over MCP only work from a checkout. | Move the demos into the package, or say plainly that they are missing. |
 
 ## Later
 
