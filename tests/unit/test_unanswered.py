@@ -420,6 +420,42 @@ async def test_a_conflict_is_settled_by_reading_the_original(client: KeeperHubCl
     assert receipts.find_by_hash(TX_HASH)["recovered"] is True
 
 
+@respx.mock
+async def test_recover_finishes_an_open_exit_and_an_open_deposit_in_one_go(
+    client: KeeperHubClient, receipts: ReceiptLog
+) -> None:
+    await _leave_open(client)
+    exit_route = respx.post(EXIT_URL).mock(side_effect=httpx.ReadTimeout("slow"))
+    with pytest.raises(httpx.ReadTimeout):
+        await run_guarded_exit(client, _exit("one"), receipts=receipts)
+    assert len(UnansweredLog(receipts).entries()) == 2
+
+    met = {"met": True, "observedValue": "5", "targetValue": "5", "operator": "gte"}
+    done = {"executed": True, "conditionResult": met, "executionId": "e2", "status": "completed"}
+    exit_route.mock(
+        side_effect=None, return_value=httpx.Response(200, json=done | {"transactionHash": "0x" + "cd" * 32})
+    )
+    respx.get(f"{BASE}/api/execute/e2/status").mock(
+        return_value=httpx.Response(200, json=status_body("e2", "completed", tx_hash="0x" + "cd" * 32))
+    )
+    respx.post(EXEC_URL).mock(return_value=httpx.Response(202, json=completed()))
+    result = _cli("recover", "--finish", "--yes")
+    assert result.exit_code == 0, result.output
+    assert {e["function"] for e in receipts._read()} == {"redeem", "deposit"}
+
+
+@respx.mock
+async def test_a_hash_that_came_late_is_still_marked_verified(client: KeeperHubClient, receipts: ReceiptLog) -> None:
+    respx.post(EXEC_URL).mock(return_value=httpx.Response(202, json={"executionId": "e1", "status": "running"}))
+    respx.get(f"{BASE}/api/execute/e1/status").mock(
+        return_value=httpx.Response(200, json=status_body("e1", "completed"))
+    )
+    submitter = _submitter(client)
+    await submitter.submit([await _signed(client, "a")])
+    await submitter.get_receipt(TX_HASH, timeout=5)
+    assert receipts.find_by_hash(TX_HASH)["verified"] is True
+
+
 def test_recover_refuses_both_choices() -> None:
     assert _cli("recover", "--finish", "--discard").exit_code == 2
 
