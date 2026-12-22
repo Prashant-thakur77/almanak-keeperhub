@@ -76,5 +76,11 @@ log or the console export.
 
 ## Reporting
 
-Open an issue in this repository. For anything involving KeeperHub's platform, follow
-KeeperHub's own security policy.
+Report a vulnerability privately through
+[GitHub's advisory form](https://github.com/Prashant-thakur77/almanak-keeperhub/security/advisories/new).
+Please do not open a public issue for it. Say what an attacker could do, how to reproduce it, and which
+version you used. One person maintains this project, so allow a few days for a first answer.
+
+Fixes go into the latest release; older versions are not patched.
+
+For anything in KeeperHub's own platform, follow KeeperHub's security policy.

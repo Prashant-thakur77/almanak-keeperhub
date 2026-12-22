@@ -1,0 +1,40 @@
+name: Bug report
+description: Something crashed or did the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove API keys, bot tokens and RPC URLs with keys in them before you post.
+        If funds are at risk, report it privately instead: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you got. Include the full error.
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: "Output of: almanak-keeperhub --version; pip list | grep -i almanak; python --version"
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: broadcast
+    attributes:
+      label: Was a transaction sent?
+      options:
+        - "No"
+        - "Yes, on a testnet"
+        - "Yes, on a mainnet"
+        - "Not sure"
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: KeeperHub execution id or transaction hash
+      description: If there is one. It is recorded in keeperhub-receipts.json.
