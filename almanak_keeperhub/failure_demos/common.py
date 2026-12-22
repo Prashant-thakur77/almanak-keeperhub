@@ -2,7 +2,7 @@
 
 Every demo builds a real Almanak ``UnsignedTransaction`` and pushes it through
 the same KeeperHubSigner / KeeperHubSimulator / KeeperHubSubmitter the gateway
-uses, so what the judges see is the integration, not a special code path.
+uses, so a demo shows the integration and not a special code path.
 
 Environment: KEEPERHUB_API_KEY (mcp:write), optional KEEPERHUB_BASE_URL,
 RPC_URL_BASE (any Base RPC, used only to read receipt logs).
@@ -19,7 +19,7 @@ from typing import Any
 
 from almanak.framework.execution.interfaces import TransactionType, UnsignedTransaction
 from eth_abi import encode
-from eth_utils import function_signature_to_4byte_selector
+from eth_utils import function_signature_to_4byte_selector, to_checksum_address
 
 from almanak_keeperhub.client import KeeperHubClient
 from almanak_keeperhub.demo_targets import demo_targets
@@ -32,10 +32,8 @@ BASE_CHAIN_ID = _TARGETS.chain_id
 USDC_BASE = _TARGETS.usdc
 VAULT_BASE = _TARGETS.vault  # Moonwell Flagship USDC vault on Base, or your TestVault on Base Sepolia
 CHAIN_NAME = _TARGETS.chain
-# The demo verdicts are proof, so a fork rehearsal must point this elsewhere (ALMANAK_KEEPERHUB_DEMO_RECEIPTS).
-RECEIPTS = Path(
-    os.environ.get("ALMANAK_KEEPERHUB_DEMO_RECEIPTS") or Path(__file__).resolve().parents[2] / "docs" / "receipts.json"
-)
+# Where the verdicts go. ``run_demo`` and the scripts in this repository set it; a bare ``python -m`` writes here.
+RECEIPTS = Path(os.environ.get("ALMANAK_KEEPERHUB_DEMO_RECEIPTS") or "verdicts.json")
 
 
 def calldata(signature: str, types: list[str], args: list[Any]) -> str:
@@ -90,11 +88,11 @@ class Stack:
         from web3 import AsyncHTTPProvider, AsyncWeb3
 
         web3 = AsyncWeb3(AsyncHTTPProvider(self.rpc_url))
-        return await web3.eth.get_transaction_count(web3.to_checksum_address(self.address), "pending")
+        return await web3.eth.get_transaction_count(to_checksum_address(self.address), "pending")
 
 
 def record(kind: str, **fields: Any) -> None:
-    """Append proof to docs/receipts.json so every claim in the README has a source."""
+    """Append the verdict, so every claim made from a demo has a source."""
     RECEIPTS.parent.mkdir(parents=True, exist_ok=True)
     entries = json.loads(RECEIPTS.read_text()) if RECEIPTS.exists() else []
     entries.append({"kind": kind, **fields})

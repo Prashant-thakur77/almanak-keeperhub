@@ -99,7 +99,8 @@ It only moves balances between `--min` and `--max` (1 and 90 by default) and lea
 | Tool | What it does | Needs `--write` |
 |---|---|---|
 | `status`, `list_executions`, `list_dry_runs`, `keeper`, `guard_status` | Read the recorded state | no |
-| `benchmark`, `failure_modes` | Read the recorded results, from a checkout of this repository | no |
+| `failure_modes` | Read the verdicts of the failure demos | no |
+| `benchmark` | Read the recorded benchmark, from a checkout of this repository | no |
 | `verify` | KeeperHub's verdict on a hash or execution id, and who acted | no |
 | `simulate_tick` | Dry-run one strategy tick | no |
 | `guard_stale` | Trigger the exit workflow with a decision it should refuse | no |
@@ -148,19 +149,25 @@ which optional API features it has.
 
 ## Failure demos
 
-Seven scripts in [`demos/failure_modes/`](../demos/failure_modes) cause a failure on purpose and show what happens. They
-use the same code as a real run. Set `ALMANAK_KEEPERHUB_CHAIN=base_sepolia` first: **without it they run on Base
-mainnet.**
+Seven demos cause a failure on purpose and show what happens. They use the same code as a real run, and work from any
+directory. They run on Base Sepolia unless you pass `--chain base`, which asks first.
 
-| Script | Failure | Expected result |
+```bash
+almanak-keeperhub demo revert
+```
+
+| Demo | Failure | Expected result |
 |---|---|---|
-| `revert_caught_by_dry_run.py` | A deposit far above the balance | The dry run refuses it |
-| `duplicate_blocked_by_idempotency.py` | The same work sent twice | One transaction; the second answer is a replay |
-| `crash_and_resume.py` | The process dies right after sending | A new process settles it without sending again |
-| `cap_refused.py` | A 150 USDC transfer | KeeperHub's 100 USD cap refuses it |
-| `rpc_outage.py` | The local RPC is down | It still lands, through KeeperHub's own RPC |
-| `unknown_selector_refused.py` | Calldata nobody can decode | Refused, never guessed |
-| `stale_exit_not_executed.py` | An exit larger than the position | KeeperHub checks first and refuses |
+| `revert` | A deposit far above the balance | The dry run refuses it. The only demo that never submits anything |
+| `duplicate` | The same work sent twice | One transaction; the second answer is a replay |
+| `crash` | The process dies right after sending | A new process settles it without sending again |
+| `cap` | A 150 USDC transfer | KeeperHub's 100 USD cap refuses it |
+| `rpc` | The local RPC is down | It still lands, through KeeperHub's own RPC |
+| `selector` | Calldata nobody can decode | Refused, never guessed |
+| `stale` | An exit larger than the position | KeeperHub checks first and refuses |
+
+Their log and verdicts go to `failure_modes/` in the strategy's directory, apart from the strategy's own receipts. The
+code is in [`almanak_keeperhub/failure_demos/`](../almanak_keeperhub/failure_demos).
 
 ## Your own test vault
 

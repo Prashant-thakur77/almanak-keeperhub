@@ -16,8 +16,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from almanak_keeperhub.bot import DEMOS, Runner, _default_runner, _summarise
+from almanak_keeperhub.bot import Runner, _default_runner, _summarise
 from almanak_keeperhub.console.server import build_state, keeper_state, verify_reference
+from almanak_keeperhub.failure_demos import DEMOS, DRY_RUN_ONLY, run_demo, verdicts_path
 from almanak_keeperhub.verify import valid_reference
 
 
@@ -111,7 +112,7 @@ class StrategyTools:
         return json.loads(path.read_text())
 
     def failure_modes(self) -> list[dict[str, Any]]:
-        path = self._docs() / "receipts.json"
+        path = verdicts_path(self.strategy_dir)
         if not path.exists():
             return []
         return json.loads(path.read_text())
@@ -197,33 +198,16 @@ class StrategyTools:
         }
 
     async def run_failure_demo(self, name: str) -> dict[str, Any]:
-        script = DEMOS.get(name)
-        if script is None:
+        if name not in DEMOS:
             return {"ok": False, "error": f"unknown demo {name!r}; one of {sorted(DEMOS)}"}
-        if name != "revert" and not self.allow_broadcast:
+        if name not in DRY_RUN_ONLY and not self.allow_broadcast:
             return {
                 "ok": False,
                 "error": f"the {name} demo submits a transaction; start the server with --write to run it. "
                 "Only the revert demo is a dry run",
             }
-        demos = self._docs().parent / "demos" / "failure_modes"
-        output, code = await asyncio.to_thread(self._run_script, demos / f"{script}.py")
+        output, code = await asyncio.to_thread(run_demo, name, chain=self.chain, strategy_dir=self.strategy_dir)
         return {"ok": code == 0, "exit_code": code, "summary": _summarise(output)}
-
-    def _run_script(self, path: Path) -> tuple[str, int]:
-        import subprocess
-        import sys
-
-        proc = subprocess.run(  # noqa: S603 - our own demo script, fixed argv
-            [sys.executable, str(path)],
-            capture_output=True,
-            text=True,
-            cwd=str(path.parent),
-            env=os.environ | {"ALMANAK_KEEPERHUB_CHAIN": self.chain},  # unset, the demos run on Base mainnet
-            check=False,
-            timeout=900,
-        )
-        return (proc.stdout + proc.stderr, proc.returncode)
 
 
 def build_server(tools: StrategyTools):

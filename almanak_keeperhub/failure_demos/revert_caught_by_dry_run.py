@@ -4,7 +4,17 @@ Expected: KeeperHub simulate answers wouldRevert=true, Almanak's SimulationResul
 is success=False, and no transaction is broadcast (zero calls to the execute path).
 """
 
-from common import CHAIN_NAME, USDC_BASE, VAULT_BASE, Stack, banner, calldata, record, run, tx
+from almanak_keeperhub.failure_demos.common import (
+    CHAIN_NAME,
+    USDC_BASE,
+    VAULT_BASE,
+    Stack,
+    banner,
+    calldata,
+    record,
+    run,
+    tx,
+)
 
 
 async def main() -> None:
@@ -32,4 +42,5 @@ async def main() -> None:
         print("no transaction was broadcast: the strategy tick stops at SIMULATION.")
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

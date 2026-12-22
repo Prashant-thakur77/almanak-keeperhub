@@ -7,7 +7,7 @@ submitter turns that into an Almanak SubmissionResult(submitted=False) and
 stops the bundle. Nothing leaves the wallet.
 """
 
-from common import CHAIN_NAME, USDC_BASE, Stack, banner, calldata, record, run, tx
+from almanak_keeperhub.failure_demos.common import CHAIN_NAME, USDC_BASE, Stack, banner, calldata, record, run, tx
 
 
 async def main() -> None:
@@ -28,4 +28,5 @@ async def main() -> None:
         record("cap_refused", amount_usdc=150, error=results[0].error, broadcast=False)
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())

@@ -383,7 +383,7 @@
   }
 
   function failures(list) {
-    if (!list.length) { $("failures").innerHTML = `<div class="empty">Run the scripts in <code>demos/failure_modes/</code>; each one records its verdict here.</div>`; return; }
+    if (!list.length) { $("failures").innerHTML = `<div class="empty">Run <code>almanak-keeperhub demo revert</code>; each one records its verdict here.</div>`; return; }
     $("failures").innerHTML = list.map((f) => {
       const refused = /revert|cap|selector/.test(f.kind);
       const detail = Object.entries(f).filter(([k]) => !["kind", "title"].includes(k)).map(([k, v]) => `${esc(k)}=<code>${esc(reason(typeof v === "object" ? JSON.stringify(v) : String(v)).slice(0, 160))}</code>`).join(" · ");

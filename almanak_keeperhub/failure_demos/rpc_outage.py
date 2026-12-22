@@ -9,7 +9,17 @@ lands (KeeperHub verifies it), and get_receipt reports exactly which side failed
 import os
 import time
 
-from common import CHAIN_NAME, USDC_BASE, VAULT_BASE, Stack, banner, calldata, record, run, tx
+from almanak_keeperhub.failure_demos.common import (
+    CHAIN_NAME,
+    USDC_BASE,
+    VAULT_BASE,
+    Stack,
+    banner,
+    calldata,
+    record,
+    run,
+    tx,
+)
 
 
 async def main() -> None:
@@ -48,4 +58,5 @@ async def main() -> None:
         )
 
 
-run(main())
+if __name__ == "__main__":
+    run(main())
